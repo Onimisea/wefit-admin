@@ -1,6 +1,23 @@
-# shadcn/ui monorepo template
+# WeFit web workspace
 
-This is a Next.js monorepo template with shadcn/ui.
+Home (`apps/home`) is the public WeFit marketing app. It uses Next.js and the shared `@workspace/ui` package.
+
+## Cloudflare deployment
+
+Each Worker connects to `Onimisea/wefit-admin` with Cloudflare Workers Builds.
+
+| Production branch setting | Worker | Custom domain | Deploy command |
+| --- | --- | --- | --- |
+| `staging` | `wefit-home-staging` | `staging.wefitwow.com` | `npm run deploy:staging` |
+| `main` | `wefit-home-production` | `wefitwow.com` | `npm run deploy:production` |
+
+Set both Workers’ build root to `apps/home` and disable preview builds. Use `NODE_VERSION=24.22.1` and `SKIP_DEPENDENCY_INSTALL=1` in each Worker’s build variables, then install and check the npm workspace from the repository root in the build command:
+
+```sh
+cd ../.. && npx --yes npm@11.12.1 ci && npm run lint && npm run typecheck
+```
+
+Each deploy command builds Home with vinext and deploys the configured Worker and domain. Use Worker-level Cloudflare Access for staging. The production custom domain serves the public site. Version and `workers.dev` URLs are disabled in both environments. Store future runtime secrets in the corresponding Worker’s settings.
 
 ## Adding components
 

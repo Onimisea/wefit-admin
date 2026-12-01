@@ -1,0 +1,39 @@
+import { bindings, defineConfig, defineWorker } from "cf/config"
+
+const deployments = {
+  staging: {
+    name: "wefit-home-staging",
+    domain: "staging.wefitwow.com",
+  },
+  production: {
+    name: "wefit-home-production",
+    domain: "wefitwow.com",
+  },
+} as const
+
+export default defineConfig(({ mode }) => {
+  const environment =
+    mode === "staging" || mode === "production" ? mode : "local"
+  const deployment = environment === "local" ? undefined : deployments[environment]
+
+  return {
+    worker: defineWorker({
+      name: deployment?.name ?? "wefit-home-local",
+      entrypoint: "vinext/server/fetch-handler",
+      compatibilityDate: "2026-12-01",
+      workersDev: false,
+      previewUrls: false,
+      domains: deployment ? [deployment.domain] : [],
+      observability: { enabled: true, redactQueryString: true },
+      assets: {
+        htmlHandling: "none",
+        notFoundHandling: "none",
+        runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      },
+      env: {
+        APP_ENVIRONMENT: bindings.text(environment),
+        ASSETS: bindings.assets(),
+      },
+    }),
+  }
+})
