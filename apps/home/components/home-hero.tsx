@@ -26,8 +26,8 @@ export function HomeHero() {
           matter most right now, and helps you act on them.
         </p>
         <HomeEarlyAccessDialog />
-        <p className="mt-4 flex w-3/4 max-mobile-xl:w-[90%] items-start gap-2.5 text-[10px] leading-relaxed md:text-xs lg:text-justify xl:text-sm">
-          <ShieldCheck aria-hidden="true" className="size-5 shrink-0" />
+        <p className="mt-4 flex w-fit max-w-3/4 max-mobile-xl:max-w-[90%] items-start gap-2 max-lg:gap-1 text-[10px] leading-relaxed md:text-xs lg:text-justify xl:text-sm">
+          <ShieldCheck aria-hidden="true" className="size-[1lh] shrink-0" />
           <span>
             Founding members get{" "}
             <em className="text-wefit-lime not-italic">early</em> access and
