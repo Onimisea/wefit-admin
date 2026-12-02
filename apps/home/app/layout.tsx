@@ -1,10 +1,21 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 
-import "@workspace/ui/globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
+import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "WeFit",
+  title: "WeFit | Live Well, Connected",
+  description:
+    "WeFit connects your health, growth and life to help you focus on what matters most right now.",
+  icons: {
+    icon: { url: "/wefit-icon.png", type: "image/png", sizes: "512x512" },
+  },
+}
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  colorScheme: "dark",
+  themeColor: "#0D1613",
 }
 
 export default function RootLayout({
@@ -13,10 +24,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="font-sans antialiased">
-      <body>
-        <ThemeProvider>{children}</ThemeProvider>
-      </body>
+    <html lang="en" className="dark font-sans antialiased">
+      <body>{children}</body>
     </html>
   )
 }
