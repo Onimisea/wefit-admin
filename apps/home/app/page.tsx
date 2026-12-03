@@ -1,5 +1,8 @@
+import { HomeAdvisors } from "@/components/home-advisors"
+import { HomeChainReaction } from "@/components/home-chain-reaction"
 import { HomeHeader } from "@/components/home-header"
 import { HomeHero } from "@/components/home-hero"
+import { HomeProblem } from "@/components/home-problem"
 
 export default function Page() {
   return (
@@ -11,6 +14,10 @@ export default function Page() {
         className="focus-visible:wefit-focus"
       >
         <HomeHero />
+        <HomeAdvisors />
+        <HomeProblem />
+        <HomeChainReaction />
+        
       </main>
     </div>
   )
