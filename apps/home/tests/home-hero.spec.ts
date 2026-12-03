@@ -28,7 +28,7 @@ test("the hero sizes and centers its contents across breakpoints", async ({
   const privacy = content
     .locator("p")
     .filter({ hasText: /^Founding members get/ })
-  const earlyAccess = content.getByRole("button", {
+  const earlyAccess = content.getByRole("link", {
     name: "Join WeFit Early Access",
   })
 
@@ -151,7 +151,7 @@ for (const width of [320, 390, 767, 768, 834, 1023, 1024, 1440]) {
     ).toHaveCSS("max-width", "none")
     await expect(content).toContainText("Your data is yours.")
     await expect(
-      content.getByRole("button", { name: "Join WeFit Early Access" })
+      content.getByRole("link", { name: "Join WeFit Early Access" })
     ).toBeVisible()
     await expect(artwork).toBeVisible()
     const heroBox = (await hero.boundingBox())!

@@ -119,7 +119,7 @@ test("the home header uses standard Tailwind breakpoint prefixes", async () => {
   )
 })
 
-test("the server-rendered home page includes every navigation label and anchor", async () => {
+test("the server-rendered navigation includes its section links and waitlist calls to action", async () => {
   const { default: Page } = await import("../app/page")
   const html = renderToStaticMarkup(<Page />)
 
@@ -129,12 +129,40 @@ test("the server-rendered home page includes every navigation label and anchor",
     ["what-you-get", "What You Get"],
     ["safety-and-privacy", "Safety &amp; Privacy"],
     ["faqs", "FAQs"],
-    ["early-access", "Early Access"],
   ]) {
     assert.ok(
       new RegExp(`href="#${hash}"[^>]*>${text}</a>`).test(html),
       `Expected the "${text}" link to target #${hash}`
     )
-    assert.equal(html.split(`id="${hash}"`).length - 1, 1)
   }
+
+  assert.match(html, /href="\/waitlist"[^>]*>Early Access<\/a>/)
+  assert.match(html, /href="\/waitlist"[^>]*>Join WeFit Early Access<\/a>/)
+})
+
+test("the reusable founding-member card links to the waitlist", async () => {
+  const { HomeEarlyAccess } = await import("../components/home-early-access")
+  const html = renderToStaticMarkup(<HomeEarlyAccess />)
+  assert.match(html, /href="\/waitlist"[^>]*>Join WeFit Early Access<\/a>/)
+})
+
+test("the waitlist renders the reference sections and only the email preview", async () => {
+  const { default: WaitlistPage } = await import("../app/waitlist/page")
+  const html = renderToStaticMarkup(<WaitlistPage />)
+
+  for (const target of [
+    "about",
+    "why-wefit",
+    "what-to-expect",
+    "faqs",
+    "join-waitlist",
+  ]) {
+    assert.equal(html.split(`id="${target}"`).length - 1, 1)
+    assert.ok(html.includes(`href="#${target}"`))
+  }
+
+  assert.equal((html.match(/<input\b/g) ?? []).length, 1)
+  assert.match(html, /<input[^>]*type="email"/)
+  assert.doesNotMatch(html, /<form\b/)
+  assert.match(html, /Email submissions are unavailable in this preview/)
 })

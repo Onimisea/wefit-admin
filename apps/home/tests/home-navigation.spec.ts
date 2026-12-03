@@ -97,36 +97,6 @@ test("the mobile sidebar shows the same current section after reopening", async 
   await expect(current).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
 })
 
-test("the header early-access link reaches the founding-member section and its preview dialog", async ({
-  page,
-}) => {
-  await page.goto("/")
-  const label = "Join WeFit Early Access"
-  const link = page.getByRole("banner").getByRole("link", {
-    name: "Early Access",
-    exact: true,
-  })
-  await expect(link).toHaveAttribute("href", "#early-access")
-  await link.click()
-  await expect(page).toHaveURL(/#early-access$/)
-
-  const foundingMembers = page.getByRole("region", {
-    name: "Become a founding member",
-  })
-  await expect(foundingMembers).toBeInViewport()
-  const trigger = foundingMembers.getByRole("button", { name: label })
-  await trigger.click()
-  const dialog = page.getByRole("dialog", { name: label })
-  await expect(
-    dialog.getByText(
-      "Early access registration is unavailable in this preview."
-    )
-  ).toBeVisible()
-  await dialog.getByRole("button", { name: "Close" }).click()
-  await expect(dialog).toBeHidden()
-  await expect(trigger).toBeFocused()
-})
-
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`section navigation respects the ${reducedMotion} motion setting`, async ({
     page,
@@ -175,15 +145,15 @@ test("all early-access CTAs turn coral with white text on hover and focus", asyn
   page,
 }) => {
   await page.goto("/")
-  const buttons = page.getByRole("button", {
+  const heroCta = page.getByRole("link", {
     name: "Join WeFit Early Access",
     exact: true,
   })
-  await expect(buttons).toHaveCount(2)
+  await expect(heroCta).toBeVisible()
 
   for (const cta of [
     page.getByRole("link", { name: "Early Access", exact: true }),
-    ...(await buttons.all()),
+    heroCta,
   ]) {
     const bounds = await cta.boundingBox()
     expect(bounds?.height).toBeGreaterThanOrEqual(48)
@@ -223,7 +193,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       },
       ...(
         await page
-          .getByRole("button", { name: "Join WeFit Early Access", exact: true })
+          .getByRole("link", { name: "Join WeFit Early Access", exact: true })
           .all()
       ).map((link) => ({
         link,
@@ -374,10 +344,9 @@ test("the menu replaces the inline navigation and CTA through 1024px", async ({
   ).toBe(true)
   await sheetCTA.click()
   await expect(sheet).toBeHidden()
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
-  await expect(page).toHaveURL(/#early-access$/)
-  await expect(page.locator("#early-access")).toBeInViewport()
+  await expect(page).toHaveURL("/waitlist")
 
+  await page.goto("/")
   await page.setViewportSize({ width: 1025, height: 800 })
   await expect(toggle).toBeHidden()
   await expect(nav).toBeVisible()

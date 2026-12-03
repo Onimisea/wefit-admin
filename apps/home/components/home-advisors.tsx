@@ -8,21 +8,21 @@ const advisors = [
 
 export function HomeAdvisors() {
   return (
-    <aside
-      className="lg:text-shadow-wefit-hero mt-3 flex flex-wrap items-center gap-3 lg:mt-7"
+    <section
+      className="flex max-w-[90%] flex-col items-center justify-center gap-6 md:gap-9 xl:gap-12 py-[5%] mx-auto"
       aria-label="WeFit advisors"
     >
-      <p className="text-[10px] font-bold md:text-xs xl:text-sm">
+      <h3 className="text-[12px] font-bold md:text-[18px] xl:text-[24px] capitalize text-center">
         Built with licensed professionals
-      </p>
-      <ul className="flex flex-wrap gap-4" role="list">
+      </h3>
+      <ul className="flex flex-wrap justify-center gap-6 md:gap-24 md:w-[50%] w-full" role="list">
         {advisors.map(({ Icon, label, detail }) => (
           <li
-            className="flex items-center gap-1.5 text-[7px] leading-tight font-bold md:text-[9px] xl:text-[11px]"
+            className="flex flex-col items-center justify-center gap-4 "
             key={label}
           >
-            <Icon aria-hidden="true" className="size-5 shrink-0" />
-            <span>
+            <Icon aria-hidden="true" className="size-6 shrink-0 text-wefit-coral" />
+            <span className="text-center text-[7px] leading-tight font-bold md:text-[9px] xl:text-[16px]">
               {label}
               <br />
               {detail}
@@ -30,6 +30,6 @@ export function HomeAdvisors() {
           </li>
         ))}
       </ul>
-    </aside>
+    </section>
   )
 }

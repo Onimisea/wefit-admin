@@ -15,18 +15,15 @@ import {
   SheetTrigger,
   type SheetAnimation,
 } from "@workspace/ui/components/sheet"
-import { buttonVariants } from "@workspace/ui/lib/button-variants"
-import { cn } from "@workspace/ui/lib/utils"
 import { motion, useReducedMotion, type Variants } from "framer-motion"
 import { MenuIcon, XIcon } from "lucide-react"
 import Image from "next/image"
-import Link, { type LinkProps } from "next/link"
+import Link from "next/link"
 import { useState, useSyncExternalStore } from "react"
 
 import {
   changeHomeMenuState,
   completeHomeMenuAnimation,
-  earlyAccessColors,
   homeMenuItemMotion,
   homeMenuToggleColors,
   homeNavigationLinkAppearance,
@@ -40,6 +37,8 @@ import {
   scrollToHomeSection,
   subscribeToHomeHash,
 } from "@/lib/scroll-to-home-section"
+
+import { HomeEarlyAccessLink } from "./home-early-access-link"
 
 const MotionLink = motion.create(Link)
 const MotionButton = motion.create(Button)
@@ -122,31 +121,6 @@ function HomeNavigation({
   )
 }
 
-function HomeEarlyAccessLink({
-  className,
-  onNavigate,
-}: {
-  className: string
-  onNavigate?: LinkProps["onNavigate"]
-}) {
-  const ctaMotion = useHomeInteractionMotion(earlyAccessColors)
-
-  return (
-    <MotionLink
-      {...ctaMotion}
-      href="#early-access"
-      onNavigate={onNavigate}
-      className={cn(
-        buttonVariants(),
-        "focus-visible:wefit-focus! h-12 rounded-full px-5 text-xs font-bold transition-none md:text-sm xl:text-base",
-        className
-      )}
-    >
-      Early Access
-    </MotionLink>
-  )
-}
-
 export function HomeHeader() {
   const logoMotion = useHomeInteractionMotion({
     rest: { opacity: 1 },
@@ -186,10 +160,9 @@ export function HomeHeader() {
         currentHash={currentHash}
         onNavigate={scrollToHomeSection}
       />
-      <HomeEarlyAccessLink
-        className="header-inline:inline-flex hidden"
-        onNavigate={jumpToHomeSection.bind(null, "#early-access")}
-      />
+      <HomeEarlyAccessLink className="header-inline:inline-flex hidden">
+        Early Access
+      </HomeEarlyAccessLink>
       <SheetTrigger
         isOpen={menuAnimation === "open"}
         onOpenChange={changeHomeMenuState.bind(null, setMenuAnimation)}
@@ -233,13 +206,10 @@ export function HomeHeader() {
           <MotionSheetFooter variants={menuItemsMotion}>
             <HomeEarlyAccessLink
               className="w-full px-3"
-              onNavigate={navigateFromHomeMenu.bind(
-                null,
-                closeMenu,
-                jumpToHomeSection,
-                "#early-access"
-              )}
-            />
+              onNavigate={closeMenu}
+            >
+              Early Access
+            </HomeEarlyAccessLink>
           </MotionSheetFooter>
         </SheetContent>
       </SheetTrigger>

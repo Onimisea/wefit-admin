@@ -1,6 +1,6 @@
 import {
-  ArrowDown,
   Brain,
+  ChevronRight,
   Coins,
   Crosshair,
   Footprints,
@@ -23,53 +23,79 @@ export function HomeChainReaction() {
   return (
     <section
       aria-labelledby="reaction-title"
-      className="px-home-gutter tablet-landscape:min-h-[clamp(18rem,28vw,25.25rem)] tablet-landscape:bg-[url('/home/chain-reaction.webp')] tablet-landscape:bg-size-[100%_100%] tablet-landscape:bg-no-repeat tablet-landscape:px-[5.6%] relative py-8"
+      className="tablet-md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] tablet-md:gap-16 mx-auto grid w-[90%] grid-cols-1 items-center gap-[66px] py-[15%] md:py-[10%] lg:gap-8"
     >
-      <div className="tablet-landscape:max-w-[37%] max-w-lg">
-        <p className="mb-2 text-xs font-bold tracking-[0.35em] text-wefit-lime uppercase">
+      <div className="tablet-md:text-left mx-auto w-full max-w-xl text-center">
+        <p className="mb-2 text-[0.625rem] font-bold tracking-[0.2em] text-wefit-lime uppercase md:text-xs md:tracking-[0.35em]">
           The Chain Reaction
         </p>
+
         <h2
-          className="desktop:text-4xl/tight font-heading text-3xl/tight font-bold"
+          className="font-heading text-[clamp(1.125rem,4vw,2.25rem)]/tight font-bold text-balance xl:text-5xl/tight"
           id="reaction-title"
         >
-          Here’s what actually happens{" "}
-          <em className="text-wefit-lime not-italic">in a life.</em>
+          <span className="max-lg:block">Here’s what actually happens</span>{" "}
+          <em className="text-wefit-lime not-italic max-lg:block">
+            in a life.
+          </em>
         </h2>
-        <p className="mt-3 text-base leading-snug text-pretty">
+
+        <p className="mt-4 text-sm leading-relaxed text-pretty md:text-base">
           Financial pressure can raise your work stress, cut into your sleep,
-          reduce your{" "}
-          <span className="underline underline-offset-[0.17em]">exercise</span>,
-          worsen what you eat, push your blood pressure up, drain your focus
-          &mdash; and make the financial pressure worse.
+          reduce your <span className="text-wefit-coral">exercise</span>, worsen
+          what you eat, push your blood pressure up, drain your focus &mdash;
+          and make the financial pressure worse.
         </p>
       </div>
-      <ol
-        aria-label="The chain reaction"
-        className="tablet-landscape:absolute tablet-landscape:top-[37.5%] tablet-landscape:left-[40.7%] tablet-landscape:mt-0 tablet-landscape:w-[55.4%] tablet-landscape:grid-cols-7 tablet-landscape:gap-0 tablet-landscape:text-center tablet-landscape:text-xs/tight mt-5 grid gap-2 text-sm/tight font-bold"
-        role="list"
-      >
-        {chainReaction.map(({ Icon, label }, index) => (
-          <li
-            className="tablet-landscape:grid-cols-1 tablet-landscape:justify-items-center tablet-landscape:gap-0 grid grid-cols-[2.25rem_1fr] items-center gap-2"
-            key={label}
-          >
-            <span className="tablet-landscape:hidden grid size-9 place-items-center rounded-full border border-wefit-lime">
-              <Icon aria-hidden="true" className="size-4" />
-            </span>
-            <span className="tablet-landscape:max-w-16">{label}</span>
-            {index < chainReaction.length - 1 && (
-              <ArrowDown
+
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 md:gap-6">
+        <ol
+          aria-label="The chain reaction"
+          className="mobile-sm:[--chain-columns:3] mx-auto flex w-full max-w-md flex-wrap justify-center gap-y-6 text-center text-sm/tight font-bold [--chain-columns:2] min-[60rem]:[--chain-columns:4] lg:max-w-none lg:flex-nowrap lg:gap-y-0 lg:text-xs/tight"
+          role="list"
+        >
+          {chainReaction.map(({ Icon, label }, index) => (
+            <li
+              className="group max-mobile-sm:nth-6:[--connector-columns:1.5] mobile-sm:max-[60rem]:nth-6:[--connector-columns:2] relative flex min-w-0 basis-[calc(100%/var(--chain-columns))] flex-col items-center gap-2 px-1 min-[60rem]:max-lg:nth-4:[--connector-columns:3.5] lg:flex-1"
+              key={label}
+            >
+              <Icon
                 aria-hidden="true"
-                className="tablet-landscape:hidden size-4 justify-self-center"
+                className="size-9 shrink-0 rounded-full border border-transparent p-2 [background:linear-gradient(var(--background),var(--background))_padding-box,linear-gradient(to_right,var(--color-wefit-coral),var(--color-wefit-lime))_border-box]"
               />
-            )}
-          </li>
-        ))}
-      </ol>
-      <blockquote className="tablet-landscape:absolute tablet-landscape:top-[70%] tablet-landscape:right-home-gutter tablet-landscape:left-[48%] tablet-landscape:mt-0 desktop:text-3xl/tight mt-6 border-s-2 border-wefit-lime ps-3 font-heading text-2xl/tight font-bold italic">
-        You can’t fix a connected system one piece at a time.
-      </blockquote>
+              <span className="max-w-full wrap-anywhere">{label}</span>
+              {index < chainReaction.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className="max-mobile-sm:group-even:block mobile-sm:max-[60rem]:group-nth-[3n]:block pointer-events-none absolute inset-0 hidden before:absolute before:top-[1.125rem] before:right-px before:left-[calc(50%+1.3125rem)] before:border-t before:border-wefit-lime/45 after:absolute after:top-[1.125rem] after:right-px after:-bottom-3 after:w-[calc(var(--connector-columns,var(--chain-columns))*100%+5px)] after:rounded-br-md after:border-r after:border-b after:border-wefit-lime/45 min-[60rem]:max-lg:group-nth-[4n]:block"
+                />
+              )}
+              {index > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="max-mobile-sm:group-odd:block mobile-sm:max-[60rem]:group-nth-[3n+1]:block pointer-events-none absolute -top-3 right-[calc(50%+1.625rem)] -left-1.5 hidden h-[1.875rem] rounded-bl-md border-b border-l border-wefit-lime/45 min-[60rem]:max-lg:group-nth-[4n+1]:block"
+                >
+                  <ChevronRight
+                    className="absolute -right-2 -bottom-[9px] size-4 text-wefit-lime/75"
+                    strokeWidth={1.75}
+                  />
+                </span>
+              )}
+              {index < chainReaction.length - 1 && (
+                <ChevronRight
+                  aria-hidden="true"
+                  className="max-mobile-sm:group-even:hidden mobile-sm:max-[60rem]:group-nth-[3n]:hidden absolute top-2.5 -right-2 size-4 text-wefit-lime/75 min-[60rem]:max-lg:group-nth-[4n]:hidden"
+                  strokeWidth={1.75}
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+
+        <blockquote className="mx-auto max-w-lg px-1 text-center font-heading text-base/tight font-bold italic md:px-3 md:text-xl/tight lg:px-0 xl:text-2xl/tight">
+          You can’t fix a connected system one piece at a time.
+        </blockquote>
+      </div>
     </section>
   )
 }

@@ -1,14 +1,6 @@
 import { Card, CardDescription, CardTitle } from "@workspace/ui/components/card"
 
-import { HomeDialog } from "./home-dialog"
-
-export function HomeEarlyAccessDialog() {
-  return (
-    <HomeDialog title="Join WeFit Early Access">
-      Early access registration is unavailable in this preview.
-    </HomeDialog>
-  )
-}
+import { HomeEarlyAccessLink } from "./home-early-access-link"
 
 export function HomeEarlyAccess() {
   return (
@@ -30,7 +22,7 @@ export function HomeEarlyAccess() {
         Founding members get early access and can share feedback directly with
         the team to help shape WeFit.
       </CardDescription>
-      <HomeEarlyAccessDialog />
+      <HomeEarlyAccessLink className="px-6 lg:min-w-64" />
     </Card>
   )
 }
