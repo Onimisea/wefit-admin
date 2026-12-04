@@ -1,5 +1,13 @@
 import type { NextConfig } from "next"
 
+const documentPolicy =
+  "base-uri 'self'; object-src 'none'; frame-ancestors 'self'"
+const documentHeaders = [
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+]
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@workspace/ui"],
   poweredByHeader: false,
@@ -9,11 +17,19 @@ const nextConfig: NextConfig = {
       headers: [
         {
           key: "Content-Security-Policy",
-          value: "base-uri 'self'; object-src 'none'; frame-ancestors 'self'",
+          value: documentPolicy,
         },
-        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "X-Content-Type-Options", value: "nosniff" },
-        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ...documentHeaders,
+      ],
+    },
+    {
+      source: "/waitlist",
+      headers: [
+        {
+          key: "Content-Security-Policy",
+          value: `${documentPolicy}; form-action 'none'`,
+        },
+        ...documentHeaders,
       ],
     },
   ],

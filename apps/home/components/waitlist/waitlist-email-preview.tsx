@@ -6,11 +6,11 @@ export function WaitlistEmailPreview() {
   return (
     <section
       aria-label="Join the waitlist"
-      className="focus-visible:wefit-focus mt-6 scroll-mt-6"
+      className="focus-visible:wefit-focus @container mt-6 scroll-mt-6"
       id="join-waitlist"
       tabIndex={-1}
     >
-      <div className="flex flex-col gap-2 rounded-[1.125rem] border border-wefit-border-control bg-wefit-forest/35 p-px md:flex-row md:gap-0">
+      <div className="flex flex-col gap-2 rounded-[1.125rem] border border-wefit-border-control bg-wefit-forest/35 p-px md:@min-[24rem]:flex-row md:@min-[24rem]:gap-0">
         <div className="relative min-w-0 flex-1">
           <Mail
             aria-hidden="true"
@@ -19,7 +19,7 @@ export function WaitlistEmailPreview() {
           <Input
             aria-label="Email address"
             aria-describedby="waitlist-email-status"
-            className="min-h-11.5 rounded-2xl border-0 ps-10 disabled:bg-transparent disabled:opacity-100 dark:disabled:bg-transparent"
+            className="min-h-11.5 rounded-2xl border-0 ps-10 placeholder:text-sm disabled:bg-transparent disabled:opacity-100 dark:disabled:bg-transparent"
             disabled
             placeholder="Enter your email address"
             type="email"
