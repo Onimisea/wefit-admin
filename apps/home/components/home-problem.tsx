@@ -4,12 +4,12 @@ export function HomeProblem() {
   return (
     <section
       aria-labelledby="problem-title"
-      className="relative isolate mx-auto grid w-4/5 grid-cols-1 items-center gap-6 py-12 md:gap-8 md:py-16 tablet-md:grid-cols-2"
+      className="tablet-md:grid-cols-2 relative isolate mx-auto grid w-4/5 grid-cols-1 items-center gap-6 py-12 md:gap-8 md:py-16"
       id="why-wefit"
       tabIndex={-1}
     >
       <Image
-        src="/home/problem-corner-glow.png"
+        src="/home/problem-corner-glow.webp"
         alt=""
         width={1036}
         height={339}
@@ -17,7 +17,7 @@ export function HomeProblem() {
         unoptimized
       />
 
-      <div className="mx-auto w-full max-w-xl text-center tablet-md:col-start-2 tablet-md:row-start-1 tablet-md:text-left">
+      <div className="tablet-md:col-start-2 tablet-md:row-start-1 tablet-md:text-left mx-auto w-full max-w-xl text-center">
         <p className="mb-2 text-xs font-bold tracking-[0.35em] text-wefit-lime uppercase">
           The Problem
         </p>
@@ -27,7 +27,9 @@ export function HomeProblem() {
           id="problem-title"
         >
           <span className="max-tablet-md:block">You’re trying to do the</span>{" "}
-          <span className="text-wefit-lime max-tablet-md:block">right things.</span>
+          <span className="max-tablet-md:block text-wefit-lime">
+            right things.
+          </span>
         </h2>
 
         <div className="mt-4 space-y-3 text-base leading-relaxed">
@@ -46,9 +48,9 @@ export function HomeProblem() {
         </div>
       </div>
 
-      <div className="relative mx-auto aspect-square w-full max-w-[clamp(20rem,55vw,28rem)] overflow-clip tablet-md:col-start-1 tablet-md:row-start-1">
+      <div className="tablet-md:col-start-1 tablet-md:row-start-1 relative mx-auto aspect-square w-full max-w-[clamp(20rem,55vw,28rem)] overflow-clip">
         <Image
-          src="/home/problem-artwork.png"
+          src="/home/problem-artwork.webp"
           alt="Fitness, meditation, growth, money, and goals app tiles float above a phone."
           width={1109}
           height={1162}

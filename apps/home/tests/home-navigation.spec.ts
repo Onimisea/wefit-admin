@@ -16,6 +16,18 @@ test("the homepage has the updated browser title", async ({ page }) => {
   )
 })
 
+test("the homepage serves document security headers", async ({ request }) => {
+  const response = await request.get("/")
+  expect(response.ok()).toBe(true)
+  expect(response.headers()).toMatchObject({
+    "content-security-policy":
+      "base-uri 'self'; object-src 'none'; frame-ancestors 'self'",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "SAMEORIGIN",
+  })
+})
+
 test("the header lists the sections in order and each link scrolls to its destination", async ({
   page,
 }) => {

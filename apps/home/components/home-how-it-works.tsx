@@ -60,7 +60,7 @@ export function HomeHowItWorks() {
             alt="Two phones show the WeFit Health Map, with ratings for heart health, sleep and nutrition, and the Health Baseline screen."
             className="mx-auto h-auto w-full max-w-sm md:max-w-none"
             height={1401}
-            src="/home/baseline-map-mockup.png"
+            src="/home/baseline-map-mockup.webp"
             unoptimized
             width={1123}
           />

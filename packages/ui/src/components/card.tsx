@@ -14,24 +14,4 @@ function Card({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
-function CardTitle({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="card-title"
-      className={cn("font-heading leading-snug font-bold", className)}
-      {...props}
-    />
-  )
-}
-
-function CardDescription({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="card-description"
-      className={cn("text-sm leading-relaxed text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-export { Card, CardDescription, CardTitle }
+export { Card }

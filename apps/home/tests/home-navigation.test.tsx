@@ -16,6 +16,7 @@ import {
   homeMenuItemMotion,
   homeNavigationLinkAppearance,
 } from "../lib/home-interaction-motion"
+import nextConfig from "../next.config"
 
 // Node exposes the CommonJS wrapper, while Next resolves its component export.
 const nextImage = createRequire(import.meta.url)(
@@ -141,27 +142,38 @@ test("the server-rendered navigation includes its section links and waitlist cal
   assert.match(html, /href="\/waitlist"[^>]*>Join WeFit Early Access<\/a>/)
 })
 
-test("the reusable founding-member card links to the waitlist", async () => {
-  const { HomeEarlyAccess } = await import("../components/home-early-access")
-  const html = renderToStaticMarkup(<HomeEarlyAccess />)
-  assert.match(html, /href="\/waitlist"[^>]*>Join WeFit Early Access<\/a>/)
+test("the homepage restricts framing and disables MIME sniffing", async () => {
+  const rules = await nextConfig.headers?.()
+  const headers = rules?.find((rule) => rule.source === "/")?.headers
+
+  assert.ok(headers)
+  assert.ok(
+    headers.some(
+      ({ key, value }) =>
+        key === "Content-Security-Policy" &&
+        value.includes("frame-ancestors 'self'")
+    )
+  )
+  assert.ok(
+    headers.some(
+      ({ key, value }) =>
+        key === "X-Content-Type-Options" && value === "nosniff"
+    )
+  )
 })
 
-test("the waitlist renders the reference sections and only the email preview", async () => {
+test("the waitlist renders its information sections and only the email preview", async () => {
   const { default: WaitlistPage } = await import("../app/waitlist/page")
   const html = renderToStaticMarkup(<WaitlistPage />)
 
-  for (const target of [
-    "about",
-    "why-wefit",
-    "what-to-expect",
-    "faqs",
-    "join-waitlist",
-  ]) {
+  for (const target of ["about", "why-wefit", "what-to-expect"]) {
     assert.equal(html.split(`id="${target}"`).length - 1, 1)
-    assert.ok(html.includes(`href="#${target}"`))
   }
 
+  assert.doesNotMatch(html, /<header\b/)
+  assert.doesNotMatch(html, /id="faqs"/)
+  assert.doesNotMatch(html, /January challenge/i)
+  assert.equal(html.split('id="join-waitlist"').length - 1, 1)
   assert.equal((html.match(/<input\b/g) ?? []).length, 1)
   assert.match(html, /<input[^>]*type="email"/)
   assert.doesNotMatch(html, /<form\b/)

@@ -57,10 +57,10 @@ export function HomeFooterBottom() {
           <Image
             alt="WeFit"
             className="mobile-xl:w-20 h-auto w-32 md:w-32"
-            height={607}
-            src="/wefit-logo.png"
+            height={267}
+            src="/home/wefit-logo.webp"
             unoptimized
-            width={1024}
+            width={450}
           />
         </Link>
 
