@@ -24,6 +24,22 @@ test("the hero, desktop header and mobile menu send visitors to the waitlist", a
   await expect(menu).toBeHidden()
 })
 
+test("the waitlist header contains just the WeFit logo linked to Home", async ({
+  page,
+}) => {
+  await page.goto("/waitlist")
+  const header = page.getByRole("banner")
+  const logo = header.getByRole("link", { name: "WeFit homepage" })
+  await expect(header).toHaveCount(1)
+  await expect(header.locator(":scope > *")).toHaveCount(1)
+  await expect(logo).toHaveAttribute("href", "/")
+  await expect(
+    logo.getByRole("img", { name: "WeFit", exact: true })
+  ).toHaveAttribute("src", "/home/wefit-logo.webp")
+  await logo.click()
+  await expect(page).toHaveURL("/")
+})
+
 test("the waitlist keeps its sections and artwork in bounds", async ({
   page,
 }) => {
@@ -34,7 +50,6 @@ test("the waitlist keeps its sections and artwork in bounds", async ({
   for (const fragment of await title.locator("span").all()) {
     await expect(fragment).toHaveCSS("display", "inline")
   }
-  await expect(page.getByRole("banner")).toHaveCount(0)
   await expect(
     page.getByRole("heading", {
       name: "WeFit Wellness Competition",
@@ -204,6 +219,8 @@ test("the waitlist uses the homepage page shell and section widths", async ({
 }) => {
   await page.goto("/waitlist")
 
+  const header = page.getByRole("banner")
+  const logo = header.getByRole("link", { name: "WeFit homepage" })
   const main = page.getByRole("main")
   const sections = main.locator(":scope > section")
   await expect(main).toHaveCSS("display", "block")
@@ -215,6 +232,20 @@ test("the waitlist uses the homepage page shell and section widths", async ({
     const mainBox = (await main.boundingBox())!
     expect(mainBox.width, `${width}px`).toBe(pageWidth)
     expect(mainBox.x, `${width}px`).toBe((width - pageWidth) / 2)
+    const headerBox = (await header.boundingBox())!
+    const logoBox = (await logo.boundingBox())!
+    expect(logoBox.x + logoBox.width / 2, `${width}px`).toBeCloseTo(
+      width / 2,
+      0
+    )
+    expect(headerBox.width, `${width}px`).toBeCloseTo(pageWidth * 0.8, 0)
+    expect(headerBox.x + headerBox.width / 2, `${width}px`).toBeCloseTo(
+      width / 2,
+      0
+    )
+    expect(headerBox.y + headerBox.height, `${width}px`).toBeLessThanOrEqual(
+      mainBox.y
+    )
     expect((await sections.first().boundingBox())!.width, `${width}px`).toBe(
       pageWidth
     )
@@ -641,9 +672,7 @@ test("the four glow illustrations stay paired with their benefits across layouts
   }
 })
 
-test("at 1024px the hero starts the page above Why WeFit and About", async ({
-  page,
-}) => {
+test("at 1024px the hero sits above Why WeFit and About", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 1536 })
   await page.goto("/waitlist")
   await page.evaluate(() => document.fonts.ready)
@@ -662,7 +691,7 @@ test("at 1024px the hero starts the page above Why WeFit and About", async ({
   )
   expect(phoneBox?.width).toBeGreaterThan(500)
   expect(phoneBox?.x).toBeLessThan(520)
-  expect(phoneBox?.y).toBeLessThan(48)
+  expect(phoneBox!.y - heroBox!.y).toBeLessThan(48)
   expect(benefitBox?.y).toBeGreaterThanOrEqual(heroBox!.y + heroBox!.height)
   expect(aboutBox?.y).toBeGreaterThan(benefitBox!.y + benefitBox!.height)
 })
