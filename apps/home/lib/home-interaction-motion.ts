@@ -7,6 +7,9 @@ import {
 } from "framer-motion"
 import { useState } from "react"
 
+export const earlyAccessButtonClassName =
+  "h-auto min-h-12 rounded-full px-5 text-xs font-bold transition-none md:text-sm xl:text-base"
+
 export const earlyAccessColors = {
   rest: {
     backgroundColor: "var(--color-wefit-lime)",

@@ -1,0 +1,20 @@
+{
+  "name": "@workspace/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./src/server/api.ts",
+    "./waitlist-contract": "./src/waitlist.generated.ts"
+  },
+  "dependencies": {
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.10.1"
+  },
+  "scripts": {
+    "snapshot:waitlist": "node scripts/snapshot-waitlist.mjs",
+    "generate:waitlist": "openapi-typescript contracts/waitlist.openapi.json --default-non-nullable false -o src/waitlist.generated.ts"
+  }
+}

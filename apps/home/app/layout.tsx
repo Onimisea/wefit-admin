@@ -1,3 +1,4 @@
+import { ToastNotifications } from "@workspace/ui/components/toast-notifications"
 import type { Metadata, Viewport } from "next"
 
 import "./globals.css"
@@ -26,7 +27,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark font-sans antialiased">
-      <body>{children}</body>
+      <body>
+        {children}
+        <ToastNotifications />
+      </body>
     </html>
   )
 }

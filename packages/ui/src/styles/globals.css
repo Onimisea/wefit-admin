@@ -128,3 +128,9 @@
     cursor: pointer;
     }
 }
+
+@layer components {
+    .Toastify__toast--error {
+        --toastify-color-dark: #991b1b;
+    }
+}

@@ -24,7 +24,7 @@ test("the hero, desktop header and mobile menu send visitors to the waitlist", a
   await expect(menu).toBeHidden()
 })
 
-test("the waitlist keeps its sections, artwork and email preview in bounds", async ({
+test("the waitlist keeps its sections and artwork in bounds", async ({
   page,
 }) => {
   await page.goto("/waitlist")
@@ -50,13 +50,15 @@ test("the waitlist keeps its sections, artwork and email preview in bounds", asy
   const photo = page.getByRole("img", {
     name: "Two phones showing the WeFit Prevent home screen and Health Map",
   })
-  const copy = title.locator("..")
-  const heroParagraphs = copy.locator(":scope > h1 ~ p")
-  const email = page.getByLabel("Email address")
-  const join = page.getByRole("button", {
-    name: "Join the waitlist",
+  const form = page.getByRole("form", { name: "Join the waitlist" })
+  const email = form.getByRole("textbox", { name: "Email address" })
+  const control = email.locator("..")
+  const join = control.getByRole("button", {
+    name: "Join Waitlist",
     exact: true,
   })
+  const copy = title.locator("..")
+  const heroParagraphs = copy.locator(":scope > h1 ~ p")
   const benefits = page.getByRole("region", { name: "Why WeFit", exact: true })
   const about = page.getByRole("region", {
     name: /A preventive health platform/,
@@ -88,13 +90,14 @@ test("the waitlist keeps its sections, artwork and email preview in bounds", asy
     const [
       artworkBox,
       copyBox,
+      controlBox,
       emailBox,
       joinBox,
       aboutTitleBox,
       portraitBox,
       principlesBox,
     ] = await Promise.all(
-      [photo, copy, email, join, aboutTitle, portrait, principles].map(
+      [photo, copy, control, email, join, aboutTitle, portrait, principles].map(
         (element) => element.boundingBox()
       )
     )
@@ -109,8 +112,23 @@ test("the waitlist keeps its sections, artwork and email preview in bounds", asy
       expect(box!.x, `${width}px`).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width, `${width}px`).toBeLessThanOrEqual(width)
     }
-    expect(emailBox!.height, `${width}px`).toBeGreaterThanOrEqual(44)
-    expect(joinBox!.height, `${width}px`).toBeGreaterThanOrEqual(44)
+
+    expect(emailBox!.height, `${width}px`).toBeGreaterThanOrEqual(47.999)
+    expect(joinBox!.height, `${width}px`).toBeGreaterThanOrEqual(47.999)
+    if (width < 440) {
+      expect(joinBox!.y, `${width}px`).toBeGreaterThan(
+        emailBox!.y + emailBox!.height
+      )
+      expect(joinBox!.width, `${width}px`).toBeCloseTo(emailBox!.width, 0)
+    } else {
+      expect(joinBox!.y, `${width}px`).toBeCloseTo(emailBox!.y, 0)
+      expect(joinBox!.x, `${width}px`).toBeGreaterThan(
+        emailBox!.x + emailBox!.width
+      )
+    }
+    expect(joinBox!.x + joinBox!.width, `${width}px`).toBeLessThan(
+      controlBox!.x + controlBox!.width
+    )
 
     const benefitColumns = await benefits
       .getByRole("list")
@@ -122,6 +140,13 @@ test("the waitlist keeps its sections, artwork and email preview in bounds", asy
     )
 
     if (width < 834) {
+      const emailLabel = (await form
+        .getByText("Email address", { exact: true })
+        .boundingBox())!
+      expect(emailLabel.x + emailLabel.width / 2, `${width}px`).toBeCloseTo(
+        width / 2,
+        0
+      )
       for (const text of [copy, aboutTitle, principles]) {
         await expect(text).toHaveCSS("text-align", "center")
       }
@@ -202,7 +227,7 @@ test("the waitlist uses the homepage page shell and section widths", async ({
   }
 })
 
-test("the waitlist applies document security headers to the preview", async ({
+test("the waitlist applies document security headers to the page", async ({
   request,
 }) => {
   const response = await request.get("/waitlist")
@@ -220,56 +245,323 @@ test("the waitlist applies document security headers to the preview", async ({
   expect(headers["x-powered-by"]).toBeUndefined()
 })
 
-test("the page presents the single-field preview from the reference", async ({
+for (const [width, reducedMotion] of [
+  [390, "reduce"],
+  [1440, "no-preference"],
+] as const) {
+  test(`the waitlist submit button matches the homepage CTA at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ reducedMotion })
+    await page.goto("/")
+    const cta = page
+      .getByRole("link", { name: "Join WeFit Early Access" })
+      .first()
+    const expected = await cta.evaluate((link) => {
+      const { fontSize, fontWeight, borderRadius, minHeight } =
+        getComputedStyle(link)
+      return { fontSize, fontWeight, borderRadius, minHeight }
+    })
+
+    await page.goto("/waitlist")
+    const button = page.getByRole("button", {
+      name: "Join Waitlist",
+      exact: true,
+    })
+    await expect(button).toHaveAttribute("type", "submit")
+    await expect(button).toHaveCSS("font-size", expected.fontSize)
+    await expect(button).toHaveCSS("font-weight", expected.fontWeight)
+    await expect(button).toHaveCSS("border-radius", expected.borderRadius)
+    await expect(button).toHaveCSS("min-height", expected.minHeight)
+    await expect(button).toHaveCSS("background-color", "rgb(200, 242, 41)")
+    await expect(button).toHaveCSS("color", "rgb(13, 22, 19)")
+    await expect(button.locator("svg")).toHaveCount(0)
+
+    await expect(async () => {
+      await page.mouse.move(0, 0)
+      await button.hover()
+      await expect(button).toHaveCSS("background-color", "rgb(255, 107, 74)", {
+        timeout: 1_000,
+      })
+    }).toPass({ timeout: 5_000 })
+    await expect(button).toHaveCSS("color", "rgb(255, 255, 255)")
+    await page.mouse.move(0, 0)
+    await expect(button).toHaveCSS("background-color", "rgb(200, 242, 41)")
+
+    const intermediateColors = await button.evaluate(async (element) => {
+      const start = getComputedStyle(element).backgroundColor
+      const target = "rgb(255, 107, 74)"
+      const colors = []
+      element.focus()
+      const deadline = performance.now() + 380
+      while (performance.now() < deadline) {
+        await new Promise(requestAnimationFrame)
+        const color = getComputedStyle(element).backgroundColor
+        if (color !== start && color !== target) colors.push(color)
+      }
+      return colors
+    })
+    await expect(button).toBeFocused()
+    await expect(button).toHaveCSS("background-color", "rgb(255, 107, 74)")
+    await expect(button).toHaveCSS("color", "rgb(255, 255, 255)")
+    expect(intermediateColors.length > 0).toBe(
+      reducedMotion === "no-preference"
+    )
+  })
+}
+
+test("the waitlist email field contains its CTA and changes border when filled", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.setViewportSize({ width: 390, height: 800 })
   await page.goto("/waitlist")
-  const preview = page.getByRole("region", {
-    name: "Join the waitlist",
+  const form = page.getByRole("form", { name: "Join the waitlist" })
+  const email = form.getByRole("textbox", { name: "Email address" })
+  const control = email.locator("..")
+  const join = control.getByRole("button", {
+    name: "Join Waitlist",
     exact: true,
   })
-  await expect(preview.getByRole("textbox")).toHaveCount(1)
-  const email = preview.getByLabel("Email address")
-  const status = "Email submissions are unavailable in this preview."
-  await expect(email).toBeDisabled()
-  await expect(email).toHaveAccessibleDescription(status)
-  await expect(preview.getByText(status)).toHaveCSS("opacity", "1")
+
   await expect(
-    preview.getByRole("button", { name: "Join the waitlist", exact: true })
-  ).toBeDisabled()
-  await expect(preview.locator("form")).toHaveCount(0)
+    form.getByText("Email signup preview.", { exact: true })
+  ).toHaveCount(0)
+  await expect(join).toBeVisible()
+  await expect(email).toHaveAttribute("placeholder", "you@example.com")
+  await expect(control).toHaveCSS("border-width", "1px")
+  await expect(control).toHaveCSS("border-top-color", "rgb(200, 242, 41)")
+  await email.focus()
+  await expect(email).toHaveCSS("outline-style", "none")
+  await expect(email).toHaveCSS("box-shadow", "none")
+  await email.fill("a")
+  await expect(control).toHaveCSS("border-top-color", "rgb(255, 107, 74)")
+
+  await page.keyboard.press("Tab")
+  await expect(join).toBeFocused()
+  await expect(join).toHaveCSS("outline-style", "none")
+  await expect(join).toHaveCSS("box-shadow", "none")
+  await expect(join).toHaveCSS("text-decoration-line", "none")
+  await expect(join).toHaveCSS("background-color", "rgb(255, 107, 74)")
+  await expect(control).toHaveCSS("border-top-color", "rgb(255, 107, 74)")
+
+  await email.clear()
+  await expect(control).toHaveCSS("border-top-color", "rgb(200, 242, 41)")
 })
 
-test("the email preview stacks when its column is narrow", async ({ page }) => {
+test("the verification controls stack only below 440px", async ({ page }) => {
+  await page.setViewportSize({ width: 439, height: 800 })
+  await page.route("**/api/waitlist/email", (route) =>
+    route.fulfill({ status: 202, json: { challenge_id: "A".repeat(43) } })
+  )
   await page.goto("/waitlist")
+  await page
+    .getByRole("textbox", { name: "Email address" })
+    .fill("person@example.com")
+  await page.getByRole("button", { name: "Join Waitlist", exact: true }).click()
+  const form = page.getByRole("form", { name: "Verify your email" })
+  const code = form.getByRole("textbox", { name: "Verification code" })
+  const control = code.locator("..")
+  const verify = control.getByRole("button", { name: "Verify", exact: true })
+  const resend = form.getByRole("button", { name: "Resend code", exact: true })
+  const changeEmail = form.getByRole("button", {
+    name: "Change email",
+    exact: true,
+  })
+  await expect(code).toBeFocused()
+  const successToast = page
+    .getByRole("region", { name: "Notifications" })
+    .getByRole("status")
+    .filter({ hasText: "Verification code requested." })
+  await expect(successToast).toHaveCSS("background-color", "rgb(16, 59, 47)")
+  await expect(successToast.locator("svg").first()).toHaveCSS(
+    "fill",
+    "rgb(200, 242, 41)"
+  )
+  await expect(control).toHaveCSS("border-width", "1px")
+  await expect(control).toHaveCSS("border-top-color", "rgb(200, 242, 41)")
+  await expect(code).toHaveCSS("border-width", "0px")
+  await expect(code).toHaveCSS("box-shadow", "none")
+  await code.fill("123456")
+  await expect(control).toHaveCSS("border-top-color", "rgb(255, 107, 74)")
+  await code.clear()
+  await expect(control).toHaveCSS("border-top-color", "rgb(200, 242, 41)")
 
-  const preview = page.getByRole("region", { name: "Join the waitlist" })
-  const email = preview.getByLabel("Email address")
-  const button = preview.getByRole("button", { name: "Join the waitlist" })
+  for (const action of [resend, changeEmail]) {
+    await action.hover()
+    await expect(action).toHaveCSS("text-decoration-line", "none")
+    await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+    await expect(action).toHaveCSS("color", "rgb(255, 107, 74)")
+  }
 
-  for (const [width, stacked] of [
-    [767, true],
-    [768, false],
-    [834, true],
-    [1023, false],
-    [1024, false],
-  ] as const) {
-    await page.setViewportSize({ width, height: 900 })
-    const [emailBox, buttonBox] = await Promise.all([
-      email.boundingBox(),
-      button.boundingBox(),
-    ])
-    if (stacked) {
-      expect(buttonBox!.y, `${width}px`).toBeGreaterThan(
-        emailBox!.y + emailBox!.height
+  for (const width of [
+    320, 360, 375, 390, 393, 412, 439, 440, 441, 768, 800, 834, 1024, 1280,
+    1366, 1440,
+  ]) {
+    await page.setViewportSize({ width, height: 800 })
+    const codeBox = (await code.boundingBox())!
+    const verifyBox = (await verify.boundingBox())!
+    const controlBox = (await control.boundingBox())!
+    const resendBox = (await resend.boundingBox())!
+    const changeBox = (await changeEmail.boundingBox())!
+    expect(changeBox.y, `${width}px`).toBeCloseTo(resendBox.y, 0)
+    expect(changeBox.x, `${width}px`).toBeGreaterThan(
+      resendBox.x + resendBox.width
+    )
+    expect(
+      (resendBox.x + changeBox.x + changeBox.width) / 2,
+      `${width}px`
+    ).toBeCloseTo(controlBox.x + controlBox.width / 2, 0)
+    expect(verifyBox.x + verifyBox.width, `${width}px`).toBeLessThan(
+      controlBox.x + controlBox.width
+    )
+
+    if (width < 440) {
+      expect(verifyBox.y, `${width}px`).toBeGreaterThanOrEqual(
+        codeBox.y + codeBox.height
       )
+      expect(verifyBox.width, `${width}px`).toBeCloseTo(codeBox.width, 0)
     } else {
-      expect(buttonBox!.x, `${width}px`).toBeGreaterThanOrEqual(
-        emailBox!.x + emailBox!.width
+      expect(verifyBox.y, `${width}px`).toBeCloseTo(codeBox.y, 0)
+      expect(verifyBox.x, `${width}px`).toBeGreaterThanOrEqual(
+        codeBox.x + codeBox.width
       )
-      expect(buttonBox!.y, `${width}px`).toBeCloseTo(emailBox!.y, 0)
     }
+
+    expect(verifyBox.x + verifyBox.width, `${width}px`).toBeLessThanOrEqual(
+      width
+    )
+  }
+})
+
+test("the details fields share the email field styling and the goal keeps a fixed size", async ({
+  page,
+}) => {
+  await page.route("**/api/waitlist/email", (route) =>
+    route.fulfill({ status: 202, json: { challenge_id: "A".repeat(43) } })
+  )
+  await page.route("**/api/waitlist/email/verify", (route) =>
+    route.fulfill({ json: { email_verification_token: "B".repeat(43) } })
+  )
+  await page.goto("/waitlist")
+  await page
+    .getByRole("textbox", { name: "Email address" })
+    .fill("person@example.com")
+  await page.getByRole("button", { name: "Join Waitlist", exact: true }).click()
+  const code = page.getByRole("textbox", { name: "Verification code" })
+  await expect(code).toHaveAttribute("placeholder", "Enter code")
+  await code.fill("123456")
+  await page.getByRole("button", { name: "Verify", exact: true }).click()
+
+  const goal = page.getByRole("textbox", { name: "Wellness goal" })
+  for (const [field, placeholder, value] of [
+    [
+      page.getByRole("textbox", { name: "WhatsApp number" }),
+      "+234 803 123 4567",
+      "+2348031234567",
+    ],
+    [
+      page.getByRole("textbox", { name: "Full name" }),
+      "Ada Okafor",
+      "Ada Okafor",
+    ],
+    [goal, "Walk for 30 minutes each day", "Walk for 30 minutes each day"],
+  ] as const) {
+    const border = field.locator("..")
+    await expect(field).toHaveAttribute("placeholder", placeholder)
+    await expect(field).toHaveCSS("border-width", "0px")
+    await expect(border).toHaveCSS("border-width", "1px")
+    await expect(border).toHaveCSS("border-top-color", "rgb(200, 242, 41)")
+    await field.fill(value)
+    await expect(border).toHaveCSS("border-top-color", "rgb(255, 107, 74)")
+  }
+
+  const complete = goal
+    .locator("..")
+    .getByRole("button", { name: "Complete", exact: true })
+  for (const width of [320, 439, 440, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    const goalBox = (await goal.boundingBox())!
+    const buttonBox = (await complete.boundingBox())!
+    if (width < 440) {
+      expect(buttonBox.y).toBeGreaterThan(goalBox.y)
+      expect(buttonBox.width).toBeCloseTo(goalBox.width, 0)
+    } else {
+      expect(buttonBox.x).toBeGreaterThanOrEqual(goalBox.x + goalBox.width)
+    }
+  }
+
+  await expect(goal).toHaveCSS("resize", "none")
+  const initialHeight = (await goal.boundingBox())!.height
+  await goal.fill("Walk each morning.\n".repeat(8))
+  expect((await goal.boundingBox())!.height).toBe(initialHeight)
+})
+
+test("the form validates before confirming and stops on an upstream failure", async ({
+  page,
+}) => {
+  await page.goto("/waitlist")
+  const form = page.getByRole("form", { name: "Join the waitlist" })
+  const email = form.getByRole("textbox", { name: "Email address" })
+  const confirm = form.getByRole("button", {
+    name: "Join Waitlist",
+    exact: true,
+  })
+  const requests: unknown[] = []
+  await page.route("**/api/waitlist/email", async (route) => {
+    requests.push(route.request().postDataJSON())
+    await route.fulfill({
+      status: 503,
+      json: { error: "waitlist_unavailable" },
+    })
+  })
+
+  await confirm.click()
+  await expect(email).toBeFocused()
+  await expect(email).toHaveAccessibleDescription("Enter your email address.")
+  await email.fill("invalid")
+  await confirm.focus()
+  await expect(email).toHaveAccessibleDescription(
+    "Enter a valid email address."
+  )
+  expect(requests).toEqual([])
+
+  await email.fill("person+waitlist@example.com")
+  await email.press("Enter")
+  const message = "We couldn’t complete your request. Please try again."
+  const notification = page
+    .getByRole("region", { name: "Notifications" })
+    .getByRole("alert")
+    .filter({ hasText: message })
+  await expect(notification).toHaveCSS("background-color", "rgb(153, 27, 27)")
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    const toast = (await notification.boundingBox())!
+    expect(toast.x + toast.width / 2, `${width}px`).toBeCloseTo(width / 2, 0)
+  }
+  await expect(form.getByText(message, { exact: true })).toHaveCount(0)
+  expect(requests).toEqual([{ email: "person+waitlist@example.com" }])
+  await expect(
+    page.getByRole("form", { name: "Verify your email" })
+  ).toHaveCount(0)
+})
+
+test("the public waitlist routes enforce the same-origin JSON boundary", async ({
+  request,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin
+  for (const path of [
+    "/api/waitlist/email",
+    "/api/waitlist/email/verify",
+    "/api/waitlist",
+  ]) {
+    const forbidden = await request.post(path, { data: {} })
+    expect(forbidden.status()).toBe(403)
+    expect(forbidden.headers()["cache-control"]).toBe("no-store")
+    expect(
+      (await request.post(path, { data: {}, headers: { origin } })).status()
+    ).toBe(422)
   }
 })
 
@@ -359,24 +651,19 @@ test("at 1024px the hero starts the page above Why WeFit and About", async ({
   const phones = page.getByRole("img", {
     name: "Two phones showing the WeFit Prevent home screen and Health Map",
   })
-  const email = page.getByRole("region", {
-    name: "Join the waitlist",
-    exact: true,
-  })
+  const hero = page.getByRole("region", { name: heading, exact: true })
   const benefits = page.getByRole("region", { name: "Why WeFit", exact: true })
   const about = page.getByRole("region", {
     name: /A preventive health platform/,
   })
 
-  const [phoneBox, emailBox, benefitBox, aboutBox] = await Promise.all(
-    [phones, email, benefits, about].map((locator) => locator.boundingBox())
+  const [phoneBox, heroBox, benefitBox, aboutBox] = await Promise.all(
+    [phones, hero, benefits, about].map((locator) => locator.boundingBox())
   )
   expect(phoneBox?.width).toBeGreaterThan(500)
   expect(phoneBox?.x).toBeLessThan(520)
   expect(phoneBox?.y).toBeLessThan(48)
-  expect(emailBox?.x).toBeGreaterThan(70)
-  expect(emailBox?.y).toBeGreaterThan(phoneBox!.y)
-  expect(benefitBox?.y).toBeGreaterThan(emailBox!.y + emailBox!.height)
+  expect(benefitBox?.y).toBeGreaterThanOrEqual(heroBox!.y + heroBox!.height)
   expect(aboutBox?.y).toBeGreaterThan(benefitBox!.y + benefitBox!.height)
 })
 

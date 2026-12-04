@@ -1,7 +1,7 @@
 import { Check } from "lucide-react"
 
 import { WaitlistArtwork } from "./waitlist-artwork"
-import { WaitlistEmailPreview } from "./waitlist-email-preview"
+import { WaitlistSignup } from "./waitlist-signup"
 
 const earlyAccessBenefits = [
   "15% off first subscription",
@@ -33,12 +33,12 @@ export function WaitlistHero() {
             health.
           </p>
           <p className="tablet-lg:max-w-prose mt-3 text-base/6 text-wefit-text-secondary xl:mt-5 xl:text-lg/7">
-            Join the WeFit waitlist to be among the first to access WeFit
-            Prevent and get 15% off your first subscription, plus a chance to
-            qualify for our Wellness Competition coming up in January.
+            Early access to WeFit Prevent includes 15% off your first
+            subscription and a chance to qualify for our January Wellness
+            Competition.
           </p>
-          <WaitlistEmailPreview />
-          <ul className="mt-3 grid gap-2 md:grid-cols-[1.05fr_1.15fr_0.86fr] lg:gap-2.5 xl:gap-4">
+          <WaitlistSignup />
+          <ul className="mt-4 grid gap-2 md:grid-cols-[1.05fr_1.15fr_0.86fr] lg:gap-2.5 xl:gap-4">
             {earlyAccessBenefits.map((benefit) => (
               <li
                 className="tablet-lg:flex tablet-lg:items-start tablet-lg:gap-2 text-xs/4 text-wefit-text-secondary lg:gap-1.5 xl:text-xs/5"

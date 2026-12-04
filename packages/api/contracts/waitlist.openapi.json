@@ -1,0 +1,408 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "WeFit public waitlist",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/v1/waitlist/verify/email": {
+      "post": {
+        "tags": [
+          "Waitlist"
+        ],
+        "summary": "Start",
+        "operationId": "start_v1_waitlist_verify_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailChallenge"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/waitlist/verify/email/verify": {
+      "post": {
+        "tags": [
+          "Waitlist"
+        ],
+        "summary": "Verify",
+        "operationId": "verify_v1_waitlist_verify_email_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailProofResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/waitlist": {
+      "post": {
+        "tags": [
+          "Waitlist"
+        ],
+        "summary": "Join",
+        "operationId": "join_v1_waitlist_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWaitlistRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateWaitlistResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlreadyOnWaitlist"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "StartEmailRequest": {
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/EmailInput"
+          },
+          "challenge_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpaqueToken"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "StartEmailRequest"
+      },
+      "EmailInput": {
+        "type": "string",
+        "maxLength": 254,
+        "minLength": 3
+      },
+      "OpaqueToken": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+      },
+      "EmailChallenge": {
+        "properties": {
+          "challenge_id": {
+            "$ref": "#/components/schemas/OpaqueToken"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "challenge_id"
+        ],
+        "title": "EmailChallenge"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerifyEmailRequest": {
+        "properties": {
+          "challenge_id": {
+            "$ref": "#/components/schemas/OpaqueToken"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "code"
+        ],
+        "title": "VerifyEmailRequest"
+      },
+      "EmailProofResponse": {
+        "properties": {
+          "email_verification_token": {
+            "$ref": "#/components/schemas/OpaqueToken"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email_verification_token"
+        ],
+        "title": "EmailProofResponse"
+      },
+      "CreateWaitlistRequest": {
+        "properties": {
+          "email_verification_token": {
+            "$ref": "#/components/schemas/OpaqueToken"
+          },
+          "whatsapp_number": {
+            "$ref": "#/components/schemas/PhoneInput"
+          },
+          "full_name": {
+            "$ref": "#/components/schemas/NameInput"
+          },
+          "wellness_goal": {
+            "$ref": "#/components/schemas/GoalInput"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email_verification_token",
+          "whatsapp_number",
+          "full_name",
+          "wellness_goal"
+        ],
+        "title": "CreateWaitlistRequest"
+      },
+      "PhoneInput": {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 2,
+        "description": "International number in a supported African region."
+      },
+      "NameInput": {
+        "type": "string",
+        "maxLength": 256,
+        "minLength": 1,
+        "description": "Two names with 3–64 letters each after normalization."
+      },
+      "GoalInput": {
+        "type": "string",
+        "maxLength": 2048,
+        "minLength": 1,
+        "description": "At most 500 Unicode code points after normalization."
+      },
+      "CreateWaitlistResponse": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PublicID"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WaitlistStatus"
+          },
+          "whatsapp_url": {
+            "type": "string",
+            "pattern": "^https://wa\\.me/[0-9]+\\?text=.+$",
+            "title": "Whatsapp Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "whatsapp_url"
+        ],
+        "title": "CreateWaitlistResponse"
+      },
+      "PublicID": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "WaitlistStatus": {
+        "type": "string",
+        "enum": [
+          "confirmed",
+          "joined_group"
+        ],
+        "title": "WaitlistStatus"
+      },
+      "WaitlistError": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "verification_rejected",
+              "authentication_rejected",
+              "forbidden",
+              "not_found",
+              "revision_conflict",
+              "revision_required",
+              "rate_limited",
+              "waitlist_unavailable"
+            ],
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "WaitlistError"
+      },
+      "AlreadyOnWaitlist": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "const": "already_on_waitlist",
+            "title": "Error",
+            "default": "already_on_waitlist"
+          },
+          "message": {
+            "type": "string",
+            "const": "Congratulations, you are already in the waitlist",
+            "title": "Message",
+            "default": "Congratulations, you are already in the waitlist"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AlreadyOnWaitlist"
+      }
+    }
+  }
+}
