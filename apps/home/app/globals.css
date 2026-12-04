@@ -48,13 +48,6 @@
   box-shadow: 0 0 0 2px var(--color-wefit-ink);
 }
 
-/* Full-bleed obsidian background that escapes the max-width page container. */
-@utility obsidian-band {
-  background-color: var(--color-wefit-obsidian);
-  box-shadow: 0 0 0 100vmax var(--color-wefit-obsidian);
-  clip-path: inset(0 -100vmax);
-}
-
 .home-section-divider {
   --pulse-width: clamp(3.5rem, 6.5vw, 5.75rem);
   --wave-colors: linear-gradient(

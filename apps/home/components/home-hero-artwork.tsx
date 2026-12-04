@@ -2,10 +2,12 @@
 
 import { animate } from "framer-motion"
 import { useEffect, useRef } from "react"
+import { preload } from "react-dom"
 
 import { homeInteractionDuration } from "@/lib/home-interaction-motion"
 
 export function HomeHeroArtwork() {
+  preload("/home/hero.webp", { as: "image", fetchPriority: "high" })
   const artworkRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

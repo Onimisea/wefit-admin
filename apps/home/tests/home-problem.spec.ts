@@ -87,7 +87,7 @@ test("the Problem section loads the trimmed phone artwork", async ({
     .locator("section")
     .filter({ has: page.locator("#problem-title") })
   const artwork = section.getByRole("img")
-  expect(await artwork.getAttribute("src")).toBe("/home/problem-artwork.png")
+  await expect(artwork).toHaveAttribute("src", "/home/problem-artwork.webp")
   await artwork.scrollIntoViewIfNeeded()
   await expect
     .poll(() =>
@@ -114,7 +114,7 @@ test("the curved glow sits at the bottom right of the Problem section", async ({
     .locator("section")
     .filter({ has: page.locator("#problem-title") })
   const glow = section.locator(
-    ':scope > img[src="/home/problem-corner-glow.png"]'
+    ':scope > img[src="/home/problem-corner-glow.webp"]'
   )
   await expect(glow).toHaveAttribute("alt", "")
   await expect(glow).toHaveCSS("position", "absolute")

@@ -149,9 +149,9 @@ export function HomeHeader() {
         <Image
           alt="WeFit Logo"
           className="h-auto w-37.5"
-          src="/wefit-logo.png"
-          width={1024}
-          height={607}
+          src="/home/wefit-logo.webp"
+          width={450}
+          height={267}
           unoptimized
         />
       </MotionLink>

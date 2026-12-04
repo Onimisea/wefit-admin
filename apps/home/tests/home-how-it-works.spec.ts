@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 const title = "Imagine WeFit noticing what no separate app would."
-const portraitAlt = "A woman in a cream sweater relaxes in warm sunlight."
+const artworkAlt = "Two phones show the WeFit Health Map"
 const breakpoints = [
   320, 360, 375, 390, 393, 412, 440, 768, 800, 834, 1024, 1280, 1366, 1440,
 ]
@@ -104,13 +104,14 @@ test("the How It Works section renders the mockup content", async ({
     )
   ).toBeVisible()
 
-  const portrait = section.getByRole("img", { name: portraitAlt })
-  await portrait.scrollIntoViewIfNeeded()
+  const artwork = section.getByRole("img", { name: artworkAlt })
+  await expect(artwork).toHaveAttribute("src", "/home/baseline-map-mockup.webp")
+  await artwork.scrollIntoViewIfNeeded()
   await expect
     .poll(() =>
-      portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)
+      artwork.evaluate((image: HTMLImageElement) => image.naturalWidth)
     )
-    .toBe(1767)
+    .toBe(1123)
 
   const navigation = page.getByRole("navigation", { name: "Main navigation" })
   await navigation.getByRole("link", { name: "How It Works" }).click()
@@ -119,7 +120,7 @@ test("the How It Works section renders the mockup content", async ({
   await expect(section).toBeFocused()
 })
 
-test("the checklist, paragraph, and portrait reflow at the Home breakpoints", async ({
+test("the checklist, paragraph, and Health Map reflow at the Home breakpoints", async ({
   page,
 }) => {
   await page.goto("/#how-it-works")
@@ -129,19 +130,19 @@ test("the checklist, paragraph, and portrait reflow at the Home breakpoints", as
   const heading = section.getByRole("heading", { name: title })
   const checklist = section.getByRole("list")
   const paragraph = section.getByText(/^Instead of five separate tips/)
-  const portrait = section.getByRole("img", { name: portraitAlt })
+  const artwork = section.getByRole("img", { name: artworkAlt })
   await expect(heading).toBeVisible()
 
   for (const width of viewportWidths) {
     await test.step(`${width}px viewport`, async () => {
       await page.setViewportSize({ width, height: 900 })
-      const [sectionBox, headingBox, checklistBox, paragraphBox, portraitBox] =
+      const [sectionBox, headingBox, checklistBox, paragraphBox, artworkBox] =
         await Promise.all([
           section.boundingBox(),
           heading.boundingBox(),
           checklist.boundingBox(),
           paragraph.boundingBox(),
-          portrait.boundingBox(),
+          artwork.boundingBox(),
         ])
 
       if (
@@ -149,42 +150,28 @@ test("the checklist, paragraph, and portrait reflow at the Home breakpoints", as
         !headingBox ||
         !checklistBox ||
         !paragraphBox ||
-        !portraitBox
+        !artworkBox
       ) {
         throw new Error("Expected the full section to remain visible")
       }
 
       expect(checklistBox.y).toBeGreaterThan(headingBox.y + headingBox.height)
+      expect(paragraphBox.y).toBeGreaterThan(
+        checklistBox.y + checklistBox.height
+      )
 
       if (width < 768) {
-        expect(paragraphBox.y).toBeGreaterThan(
-          checklistBox.y + checklistBox.height
-        )
-      } else {
-        expect(paragraphBox.x).toBeGreaterThan(
-          checklistBox.x + checklistBox.width
-        )
-      }
-
-      if (width < 1024) {
-        expect(portraitBox.y).toBeGreaterThanOrEqual(
+        expect(artworkBox.y).toBeGreaterThanOrEqual(
           paragraphBox.y + paragraphBox.height
         )
       } else {
-        expect(portraitBox.x).toBeGreaterThanOrEqual(
-          paragraphBox.x + paragraphBox.width
-        )
-        expect(portraitBox.x + portraitBox.width).toBeCloseTo(
-          sectionBox.x + sectionBox.width,
-          1
-        )
-        expect(portraitBox.y + portraitBox.height).toBeCloseTo(
-          sectionBox.y + sectionBox.height,
-          1
+        expect(artworkBox.x + artworkBox.width).toBeLessThanOrEqual(
+          paragraphBox.x
         )
       }
 
-      expect(portraitBox.width / portraitBox.height).toBeCloseTo(1767 / 890, 2)
+      expect(artworkBox.x).toBeGreaterThanOrEqual(sectionBox.x)
+      expect(artworkBox.width / artworkBox.height).toBeCloseTo(1123 / 1401, 2)
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth)
       ).toBe(width)

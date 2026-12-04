@@ -57,10 +57,7 @@ export function WaitlistHero() {
           ))}
         </ul>
       </div>
-      <WaitlistArtwork
-        name="phones"
-        className="mx-auto w-full max-w-sm lg:max-w-none"
-      />
+      <WaitlistArtwork className="mx-auto w-full max-w-sm lg:max-w-none" />
     </section>
   )
 }

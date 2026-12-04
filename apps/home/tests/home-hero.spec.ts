@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test"
 
+test("the homepage preloads its hero artwork", async ({ page }) => {
+  await page.goto("/")
+  await expect(
+    page.locator('link[rel="preload"][as="image"][href="/home/hero.webp"]')
+  ).toHaveAttribute("fetchpriority", "high")
+})
+
 test("the hero uses width-based Tailwind breakpoint prefixes", async ({
   page,
 }) => {
@@ -33,9 +40,9 @@ test("the hero sizes and centers its contents across breakpoints", async ({
   })
 
   for (const [width, widthRatio] of [
-    [320, 0.9],
-    [390, 0.9],
-    [767, 0.9],
+    [320, 1],
+    [390, 1],
+    [767, 1],
     [768, 0.8],
     [833, 0.8],
     [834, 0.7],
@@ -56,7 +63,7 @@ test("the hero sizes and centers its contents across breakpoints", async ({
     expect(
       privacyBox.width,
       `founding member paragraph at ${width}px`
-    ).toBeCloseTo(introBox.width * 0.75, 1)
+    ).toBeCloseTo(introBox.width * (width < 440 ? 0.9 : 0.75), 1)
     const privacyFontSize =
       width < 768 ? "10px" : width < 1280 ? "12px" : "14px"
     expect(
