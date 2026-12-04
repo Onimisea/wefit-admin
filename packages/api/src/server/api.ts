@@ -57,6 +57,8 @@ export async function requestBackend<T>(
 
   const headers = new Headers(options.headers)
   headers.set("accept", "application/json")
+  // The API's WAF blocks requests without a User-Agent, and Worker fetch sends none.
+  headers.set("user-agent", "WeFit-Home/1.0")
   if (options.body !== undefined)
     headers.set("content-type", "application/json")
   const timeout = AbortSignal.timeout(timeoutMs)

@@ -22,6 +22,8 @@ test("the shared client sends JSON and decodes the backend response", async (t) 
       assert.equal(headers.get("content-type"), "application/json")
       assert.equal(headers.get("authorization"), "Bearer example")
       assert.equal(headers.get("cookie"), null)
+      // The API's WAF blocks requests without a User-Agent, and Worker fetch sends none.
+      assert.equal(headers.get("user-agent"), "WeFit-Home/1.0")
       assert.equal(init?.signal?.aborted, false)
       return Response.json({ id: 1 }, { status: 201 })
     }
