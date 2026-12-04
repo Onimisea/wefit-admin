@@ -12,11 +12,11 @@ export const metadata: Metadata = {
 
 export default function WaitlistPage() {
   return (
-    <div className="max-w-wefit-page mx-auto min-h-screen pb-16 lg:pt-8">
+    <div className="max-w-wefit-page mx-auto min-h-screen" id="top">
       <main
         id="main-content"
-        className="focus-visible:wefit-focus grid gap-10 lg:gap-0"
         tabIndex={-1}
+        className="focus-visible:wefit-focus"
       >
         <WaitlistHero />
         <WaitlistHighlights />
