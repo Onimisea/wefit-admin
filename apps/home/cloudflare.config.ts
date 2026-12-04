@@ -4,23 +4,29 @@ const deployments = {
   staging: {
     name: "wefit-home-staging",
     domain: "staging.wefitwow.com",
+    backend: "https://staging-api.wefitwow.com",
   },
   production: {
     name: "wefit-home-production",
     domain: "wefitwow.com",
+    backend: "https://api.wefitwow.com",
   },
 } as const
 
 export default defineConfig(({ mode }) => {
   const environment =
     mode === "staging" || mode === "production" ? mode : "local"
-  const deployment = environment === "local" ? undefined : deployments[environment]
+  const deployment =
+    environment === "local" ? undefined : deployments[environment]
+  const backend =
+    deployment?.backend ?? process.env.WEFIT_PREVIEW_BACKEND_BASE_URL
 
   return {
     worker: defineWorker({
       name: deployment?.name ?? "wefit-home-local",
       entrypoint: "vinext/server/fetch-handler",
       compatibilityDate: "2026-12-01",
+      compatibilityFlags: ["nodejs_compat"],
       workersDev: false,
       previewUrls: false,
       domains: deployment ? [deployment.domain] : [],
@@ -33,6 +39,7 @@ export default defineConfig(({ mode }) => {
       env: {
         APP_ENVIRONMENT: bindings.text(environment),
         ASSETS: bindings.assets(),
+        ...(backend ? { BACKEND_BASE_URL: bindings.text(backend) } : {}),
       },
     }),
   }

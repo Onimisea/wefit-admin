@@ -5,9 +5,9 @@ import { WaitlistHero } from "@/components/waitlist/waitlist-hero"
 import { WaitlistHighlights } from "@/components/waitlist/waitlist-highlights"
 
 export const metadata: Metadata = {
-  title: "Join the WeFit Prevent waitlist",
+  title: "WeFit Prevent early access",
   description:
-    "Join the WeFit Prevent waitlist for early access to a preventive health platform designed for real life.",
+    "Learn about early access to WeFit Prevent, a preventive health platform designed for real life.",
 }
 
 export default function WaitlistPage() {

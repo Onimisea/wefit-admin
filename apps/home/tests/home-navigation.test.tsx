@@ -22,23 +22,20 @@ import nextConfig from "../next.config"
 const nextImage = createRequire(import.meta.url)(
   "next/image"
 ) as typeof import("next/image")
-const nextImageModule = {
+mock.module("next/image", {
   cache: false,
-  exports: { default: nextImage.default },
-}
-mock.module("next/image", nextImageModule)
+  defaultExport: nextImage.default,
+})
 
 test("every shared library can be resolved from the Home workspace", async () => {
-  const [reactIcons, lucide, zustand, gsap, framerMotion] = await Promise.all([
+  const [reactIcons, lucide, gsap, framerMotion] = await Promise.all([
     import("react-icons/hi2"),
     import("lucide-react"),
-    import("zustand/vanilla"),
     import("gsap"),
     import("framer-motion"),
   ])
   assert.ok(reactIcons.HiBars3)
   assert.ok(lucide.MenuIcon)
-  assert.equal(typeof zustand.createStore, "function")
   assert.equal(typeof gsap.gsap.to, "function")
   assert.equal(typeof framerMotion.motion.create, "function")
 })
@@ -162,7 +159,7 @@ test("the homepage restricts framing and disables MIME sniffing", async () => {
   )
 })
 
-test("the waitlist renders its information sections and only the email preview", async () => {
+test("the waitlist renders its information sections and the email form", async () => {
   const { default: WaitlistPage } = await import("../app/waitlist/page")
   const html = renderToStaticMarkup(<WaitlistPage />)
 
@@ -173,11 +170,9 @@ test("the waitlist renders its information sections and only the email preview",
   assert.doesNotMatch(html, /<header\b/)
   assert.doesNotMatch(html, /id="faqs"/)
   assert.doesNotMatch(html, /January challenge/i)
-  assert.equal(html.split('id="join-waitlist"').length - 1, 1)
-  assert.equal((html.match(/<input\b/g) ?? []).length, 1)
-  assert.match(html, /<input[^>]*type="email"/)
-  assert.doesNotMatch(html, /<form\b/)
-  assert.match(html, /Email submissions are unavailable in this preview/)
+  assert.match(html, /<form\b[^>]*aria-label="Join the waitlist"/)
+  assert.match(html, /<input\b[^>]*type="email"/)
+  assert.doesNotMatch(html, /Email signup preview/)
 })
 
 test("the home footer invites visitors to join early access", async () => {

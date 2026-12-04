@@ -9,7 +9,7 @@ const documentHeaders = [
 ]
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@workspace/ui"],
+  transpilePackages: ["@workspace/ui", "@workspace/api"],
   poweredByHeader: false,
   headers: () => [
     {
