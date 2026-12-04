@@ -23,7 +23,9 @@ export function HomeChainReaction() {
   return (
     <section
       aria-labelledby="reaction-title"
-      className="tablet-md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] tablet-md:gap-16 mx-auto grid w-[90%] grid-cols-1 items-center gap-[66px] py-[15%] md:py-[10%] lg:gap-8"
+      className="tablet-md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] tablet-md:gap-16 mx-auto grid w-4/5 grid-cols-1 items-center gap-[66px] py-[15%] md:py-[8%] lg:gap-8"
+      id="chain-reaction"
+      tabIndex={-1}
     >
       <div className="tablet-md:text-left mx-auto w-full max-w-xl text-center">
         <p className="mb-2 text-[0.625rem] font-bold tracking-[0.2em] text-wefit-lime uppercase md:text-xs md:tracking-[0.35em]">

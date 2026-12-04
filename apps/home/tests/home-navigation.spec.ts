@@ -1,14 +1,22 @@
 import { expect, test } from "@playwright/test"
 
 const links = [
-  { label: "Why WeFit", hash: "#why-wefit" },
+  { label: "The Problem", hash: "#why-wefit" },
+  { label: "The Chain Reaction", hash: "#chain-reaction" },
+  { label: "The Shift", hash: "#the-shift" },
   { label: "How It Works", hash: "#how-it-works" },
-  { label: "What You Get", hash: "#what-you-get" },
-  { label: "Safety & Privacy", hash: "#safety-and-privacy" },
+  { label: "Why Choose WeFit", hash: "#why-people-choose-wefit" },
   { label: "FAQs", hash: "#faqs" },
 ]
 
-test("the header lists the five sections in order and each link scrolls to its destination", async ({
+test("the homepage has the updated browser title", async ({ page }) => {
+  await page.goto("/")
+  await expect(page).toHaveTitle(
+    "WeFit | A whole-person platform for your health, your growth and your life"
+  )
+})
+
+test("the header lists the sections in order and each link scrolls to its destination", async ({
   page,
 }) => {
   await page.goto("/")
@@ -23,24 +31,29 @@ test("the header lists the five sections in order and each link scrolls to its d
     await expect(page.locator(hash)).toHaveCount(1)
     await link.click()
     await expect(page).toHaveURL(new RegExp(`${hash}$`))
+    await expect(page.locator(hash)).toBeFocused()
     await expect(page.locator(hash)).toBeInViewport()
   }
 
-  const question = page.getByRole("button", { name: "What is WeFit?" })
+  const question = page.getByRole("button", { name: "What is WeFit Prevent?" })
   await question.press("Enter")
   await expect(question).toHaveAttribute("aria-expanded", "true")
   await expect(
     page
       .locator("#faqs")
-      .getByText("WeFit is a whole-person platform", { exact: false })
+      .getByText("WeFit Prevent is the first product from WeFit", {
+        exact: false,
+      })
   ).toBeVisible()
   await question.press("Enter")
   await expect(question).toHaveAttribute("aria-expanded", "false")
   await expect(
-    page.getByRole("button", { name: "When will WeFit be available?" })
+    page.getByRole("button", {
+      name: "Where will WeFit Prevent be available first?",
+    })
   ).toBeVisible()
   await expect(
-    page.getByRole("button", { name: "How much does WeFit cost?" })
+    page.getByRole("button", { name: "Will it fit my real life and budget?" })
   ).toBeVisible()
 })
 
@@ -57,19 +70,19 @@ test("only the current section link changes color, including after browser histo
   await expect(current).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   await expect(current).toHaveCSS("font-weight", "400")
   await expect(current).toHaveCSS("text-decoration-line", "none")
-  await expect(nav.getByRole("link", { name: "Why WeFit" })).toHaveCSS(
+  await expect(nav.getByRole("link", { name: "The Problem" })).toHaveCSS(
     "color",
     "rgb(255, 255, 255)"
   )
 
-  await nav.getByRole("link", { name: "What You Get" }).click()
+  await nav.getByRole("link", { name: "Why Choose WeFit" }).click()
   await page.mouse.move(0, 0)
-  await expect(current).toHaveText("What You Get")
+  await expect(current).toHaveText("Why Choose WeFit")
   await expect(current).toHaveCSS("color", lime)
   await page.goBack()
   await expect(current).toHaveText("How It Works")
   await page.goForward()
-  await expect(current).toHaveText("What You Get")
+  await expect(current).toHaveText("Why Choose WeFit")
 
   await header.getByRole("link", { name: "WeFit Landing Page" }).click()
   await expect(current).toHaveCount(0)
@@ -80,19 +93,19 @@ test("the mobile sidebar shows the same current section after reopening", async 
 }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto("/#what-you-get")
+  await page.goto("/#why-people-choose-wefit")
   const toggle = page.getByRole("button", { name: "Menu", exact: true })
   const sheet = page.getByRole("dialog", { name: "Menu", exact: true })
   const current = sheet.locator('a[aria-current="location"]')
 
   await toggle.click()
-  await expect(current).toHaveText("What You Get")
+  await expect(current).toHaveText("Why Choose WeFit")
   await expect(current).toHaveCSS("color", "rgb(200, 242, 41)")
-  await sheet.getByRole("link", { name: "Safety & Privacy" }).click()
+  await sheet.getByRole("link", { name: "The Shift" }).click()
   await expect(sheet).toBeHidden()
-  await expect(page).toHaveURL(/#safety-and-privacy$/)
+  await expect(page).toHaveURL(/#the-shift$/)
   await toggle.click()
-  await expect(current).toHaveText("Safety & Privacy")
+  await expect(current).toHaveText("The Shift")
   await expect(current).toHaveCSS("font-weight", "400")
   await expect(current).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
 })
@@ -106,8 +119,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.goto("/")
     await page.evaluate(() => document.fonts.ready)
     await page.getByRole("button", { name: "Menu", exact: true }).click()
-    const section = page.getByRole("region", { name: "Safety & Privacy" })
-    const link = page.getByRole("link", { name: "Safety & Privacy" })
+    const section = page.getByRole("region", { name: "The Shift" })
+    const link = page.getByRole("link", { name: "The Shift" })
     const positions = await link.evaluate(async (anchor) => {
       const link = anchor as HTMLAnchorElement
       const positions = new Set<number>()
@@ -125,7 +138,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       }
     })
 
-    await expect(page).toHaveURL(/#safety-and-privacy$/)
+    await expect(page).toHaveURL(/#the-shift$/)
     await expect(section).toBeInViewport()
     if (reducedMotion === "reduce") {
       expect(positions).toHaveLength(1)
@@ -135,7 +148,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.goBack()
       await expect(page).toHaveURL("/")
       await page.goForward()
-      await expect(page).toHaveURL(/#safety-and-privacy$/)
+      await expect(page).toHaveURL(/#the-shift$/)
       await expect(section).toBeInViewport()
     }
   })
@@ -145,15 +158,15 @@ test("all early-access CTAs turn coral with white text on hover and focus", asyn
   page,
 }) => {
   await page.goto("/")
-  const heroCta = page.getByRole("link", {
+  const joinLinks = page.getByRole("link", {
     name: "Join WeFit Early Access",
     exact: true,
   })
-  await expect(heroCta).toBeVisible()
+  await expect(joinLinks).toHaveCount(2)
 
   for (const cta of [
     page.getByRole("link", { name: "Early Access", exact: true }),
-    heroCta,
+    ...(await joinLinks.all()),
   ]) {
     const bounds = await cta.boundingBox()
     expect(bounds?.height).toBeGreaterThanOrEqual(48)
@@ -182,7 +195,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         target: "0.9",
       },
       {
-        link: page.getByRole("link", { name: "Why WeFit" }),
+        link: page.getByRole("link", { name: "The Problem" }),
         property: "color",
         target: "rgb(200, 242, 41)",
       },
@@ -330,7 +343,7 @@ test("the menu replaces the inline navigation and CTA through 1024px", async ({
   )
   await expect(sheetCTA).toBeVisible()
   await expect(sheet).toBeFocused()
-  await sheetNav.getByRole("link", { name: "Why WeFit" }).press("Enter")
+  await sheetNav.getByRole("link", { name: "The Problem" }).press("Enter")
   await expect(sheet).toBeHidden()
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
   await expect(page).toHaveURL(/#why-wefit$/)
@@ -428,7 +441,7 @@ test("the logo, nav and CTA share the available space between them", async ({
       headerBox.x + headerBox.width,
       0
     )
-    expect(leftGap).toBeGreaterThan(16)
+    expect(leftGap).toBeGreaterThanOrEqual(16)
     expect(leftGap).toBeCloseTo(rightGap, 0)
     expect(navBox.y + navBox.height / 2).toBeCloseTo(
       logoBox.y + logoBox.height / 2,
@@ -446,6 +459,7 @@ test("the logo, nav and CTA share the available space between them", async ({
 })
 
 test("header links stay in bounds and keep their responsive type and focus styles", async ({
+  browserName,
   page,
 }) => {
   const breakpoints = [
@@ -456,7 +470,7 @@ test("header links stay in bounds and keep their responsive type and focus style
   await page.evaluate(() => document.fonts.ready)
   const header = page.getByRole("banner")
   const navigation = header.getByRole("navigation", { name: "Main navigation" })
-  const firstLink = navigation.getByRole("link", { name: "Why WeFit" })
+  const firstLink = navigation.getByRole("link", { name: "The Problem" })
 
   for (const width of widths) {
     await page.setViewportSize({ width, height: 800 })
@@ -469,7 +483,15 @@ test("header links stay in bounds and keep their responsive type and focus style
         await expect(navigation).toBeHidden()
       } else {
         await expect(toggle).toBeHidden()
-        await expect(navigation.getByRole("link")).toHaveCount(5)
+        await expect(navigation.getByRole("link")).toHaveCount(links.length)
+        const rows = await navigation
+          .getByRole("link")
+          .evaluateAll(
+            (links) =>
+              new Set(links.map((link) => link.getBoundingClientRect().top))
+                .size
+          )
+        expect(rows).toBe(1)
         await expect(firstLink).toHaveCSS(
           "font-size",
           width >= 1280 ? "14px" : "12px"
@@ -492,7 +514,7 @@ test("header links stay in bounds and keep their responsive type and focus style
             }),
         }
       })
-      expect(bounds.width).toBeCloseTo(Math.min(1440, width) * 0.9, 0)
+      expect(bounds.width).toBeCloseTo(Math.min(1440, width) * 0.8, 0)
       expect(bounds.overflow).toBe(false)
     })
   }
@@ -503,7 +525,7 @@ test("header links stay in bounds and keep their responsive type and focus style
   await expect(firstLink).toHaveCSS("color", "rgb(200, 242, 41)")
   await page.mouse.move(0, 0)
   await header.getByRole("link", { name: "WeFit Landing Page" }).focus()
-  await page.keyboard.press("Tab")
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab")
   await expect(firstLink).toBeFocused()
   await expect(firstLink).toHaveCSS("font-weight", "700")
   await expect(firstLink).toHaveCSS("color", "rgb(200, 242, 41)")

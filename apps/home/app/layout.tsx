@@ -3,7 +3,8 @@ import type { Metadata, Viewport } from "next"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "WeFit | Live Well, Connected",
+  title:
+    "WeFit | A whole-person platform for your health, your growth and your life",
   description:
     "WeFit connects your health, growth and life to help you focus on what matters most right now.",
   icons: {

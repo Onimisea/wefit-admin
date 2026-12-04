@@ -46,10 +46,11 @@ const MotionNavigationItem = motion.create(NavigationMenuItem)
 const MotionSheetFooter = motion.create(SheetFooter)
 
 const navigation = [
-  { label: "Why WeFit", href: "#why-wefit" },
+  { label: "The Problem", href: "#why-wefit" },
+  { label: "The Chain Reaction", href: "#chain-reaction" },
+  { label: "The Shift", href: "#the-shift" },
   { label: "How It Works", href: "#how-it-works" },
-  { label: "What You Get", href: "#what-you-get" },
-  { label: "Safety & Privacy", href: "#safety-and-privacy" },
+  { label: "Why Choose WeFit", href: "#why-people-choose-wefit" },
   { label: "FAQs", href: "#faqs" },
 ]
 
@@ -75,7 +76,7 @@ function HomeNavigationItem({
     <MotionNavigationItem variants={entryMotion}>
       <NavigationMenuLink
         asChild
-        className="focus-visible:wefit-focus min-h-11 text-[10px] font-normal hover:font-bold focus:font-bold md:text-xs xl:text-sm"
+        className="focus-visible:wefit-focus header-inline:max-xl:px-1 min-h-11 text-[10px] font-normal hover:font-bold focus:font-bold md:text-xs xl:text-sm"
       >
         <MotionLink
           {...linkMotion}
@@ -137,7 +138,7 @@ export function HomeHeader() {
   const closeMenu = setMenuAnimation.bind(null, "closed")
 
   return (
-    <header className="mx-auto flex max-w-[90%] items-center justify-between gap-4 py-7.5">
+    <header className="mx-auto flex max-w-4/5 items-center justify-between gap-4 py-7.5">
       <MotionLink
         {...logoMotion}
         className="focus-visible:wefit-focus inline-block shrink-0"
@@ -156,7 +157,7 @@ export function HomeHeader() {
       </MotionLink>
       <HomeNavigation
         className="header-inline:block hidden"
-        listClassName="flex-wrap gap-x-2"
+        listClassName="flex-wrap gap-x-0.5 xl:gap-x-2"
         currentHash={currentHash}
         onNavigate={scrollToHomeSection}
       />
@@ -204,10 +205,7 @@ export function HomeHeader() {
             entryMotion={menuItemsMotion}
           />
           <MotionSheetFooter variants={menuItemsMotion}>
-            <HomeEarlyAccessLink
-              className="w-full px-3"
-              onNavigate={closeMenu}
-            >
+            <HomeEarlyAccessLink className="w-full px-3" onNavigate={closeMenu}>
               Early Access
             </HomeEarlyAccessLink>
           </MotionSheetFooter>

@@ -9,7 +9,7 @@ export function HomeHero() {
       className="grid content-center py-[3%] lg:relative lg:isolate lg:min-h-[clamp(30rem,48vw,43rem)]"
       aria-labelledby="hero-title"
     >
-      <div className="px-home-gutter lg:px-home-wide-gutter md:max-[theme(--breakpoint-tablet-lg)]:max-w-[80%] grid w-full max-w-full justify-items-start max-lg:mx-auto max-lg:justify-items-center max-lg:text-center md:max-w-[70%] lg:max-w-[60%]">
+      <div className="px-home-gutter lg:px-[10%] md:max-[theme(--breakpoint-tablet-lg)]:max-w-[80%] grid w-full max-w-full justify-items-start max-lg:mx-auto max-lg:justify-items-center max-lg:text-center md:max-w-[70%] lg:max-w-[60%]">
         <h1
           className="lg:text-shadow-wefit-hero font-heading text-[22px] font-bold text-balance md:text-4xl/[1.15] xl:text-[42px]"
           id="hero-title"

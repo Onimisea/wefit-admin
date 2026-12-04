@@ -4,7 +4,7 @@ export function HomeProblem() {
   return (
     <section
       aria-labelledby="problem-title"
-      className="relative isolate mx-auto grid w-[90%] grid-cols-1 items-center gap-6 py-6 md:gap-8 md:py-8 tablet-md:grid-cols-2"
+      className="relative isolate mx-auto grid w-4/5 grid-cols-1 items-center gap-6 py-12 md:gap-8 md:py-16 tablet-md:grid-cols-2"
       id="why-wefit"
       tabIndex={-1}
     >
