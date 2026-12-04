@@ -124,10 +124,11 @@ test("the server-rendered navigation includes its section links and waitlist cal
   const html = renderToStaticMarkup(<Page />)
 
   for (const [hash, text] of [
-    ["why-wefit", "Why WeFit"],
+    ["why-wefit", "The Problem"],
+    ["chain-reaction", "The Chain Reaction"],
+    ["the-shift", "The Shift"],
     ["how-it-works", "How It Works"],
-    ["what-you-get", "What You Get"],
-    ["safety-and-privacy", "Safety &amp; Privacy"],
+    ["why-people-choose-wefit", "Why Choose WeFit"],
     ["faqs", "FAQs"],
   ]) {
     assert.ok(
@@ -165,4 +166,16 @@ test("the waitlist renders the reference sections and only the email preview", a
   assert.match(html, /<input[^>]*type="email"/)
   assert.doesNotMatch(html, /<form\b/)
   assert.match(html, /Email submissions are unavailable in this preview/)
+})
+
+test("the home footer invites visitors to join early access", async () => {
+  const { HomeFooter } = await import("../components/home-footer")
+  const html = renderToStaticMarkup(<HomeFooter />)
+
+  assert.match(html, /^<footer\b[^>]*aria-labelledby="footer-title"/)
+  assert.match(
+    html,
+    /<h2[^>]*id="footer-title"[^>]*>Bring Your Whole Life Together\.\s*<span[^>]*>Join WeFit Early Access\.<\/span><\/h2>/
+  )
+  assert.match(html, /href="\/waitlist"[^>]*>Join WeFit Early Access<\/a>/)
 })

@@ -9,7 +9,7 @@ const viewportWidths = [
 ]
 const roundingTolerance = 0.05
 
-test("the home Problem section puts copy first on narrow screens and uses two columns from 1024px", async ({
+test("the home Problem section puts copy first on narrow screens and uses two columns from 800px", async ({
   page,
 }) => {
   await page.goto("/")
@@ -29,7 +29,7 @@ test("the home Problem section puts copy first on narrow screens and uses two co
       .evaluateAll((elements) =>
         elements.map((element) => getComputedStyle(element).textAlign)
       )
-    const textAlignment = width < 1024 ? "center" : "left"
+    const textAlignment = width < 800 ? "center" : "left"
     expect(textAlignments, `${width}px`).toEqual(Array(5).fill(textAlignment))
 
     for (const box of [copyBox, artworkBox]) {
@@ -41,7 +41,7 @@ test("the home Problem section puts copy first on narrow screens and uses two co
       )
     }
 
-    if (width < 1024) {
+    if (width < 800) {
       const firstPhrase = (await heading
         .getByText("You’re trying to do the", { exact: true })
         .boundingBox())!
