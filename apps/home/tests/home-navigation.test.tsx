@@ -167,7 +167,10 @@ test("the waitlist renders its information sections and the email form", async (
     assert.equal(html.split(`id="${target}"`).length - 1, 1)
   }
 
-  assert.doesNotMatch(html, /<header\b/)
+  assert.match(
+    html,
+    /<header\b[^>]*><a\b[^>]*href="\/"[^>]*><img\b[^>]*src="\/home\/wefit-logo\.webp"[^>]*\/><\/a><\/header>/
+  )
   assert.doesNotMatch(html, /id="faqs"/)
   assert.doesNotMatch(html, /January challenge/i)
   assert.match(html, /<form\b[^>]*aria-label="Join the waitlist"/)
