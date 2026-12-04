@@ -735,7 +735,7 @@ test("the About section pairs the older couple with the platform and principles"
   }
 })
 
-test("the hero preloads just the visible phone artwork", async ({ page }) => {
+test("the hero preloads the transparent phone artwork", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 1536 })
   await page.goto("/waitlist")
 
@@ -750,9 +750,32 @@ test("the hero preloads just the visible phone artwork", async ({ page }) => {
       'link[rel="preload"][as="image"][href="/waitlist/hero-phones.webp"]'
     )
   ).toHaveCount(1)
-  await expect
-    .poll(() =>
-      phones.evaluate((image: HTMLImageElement) => image.naturalWidth)
-    )
-    .toBe(544)
+  const { width, height, alphaValues } = await phones.evaluate(
+    async (image: HTMLImageElement) => {
+      await image.decode()
+      const width = image.naturalWidth
+      const height = image.naturalHeight
+      const canvas = new OffscreenCanvas(width, height)
+      const context = canvas.getContext("2d")!
+      context.drawImage(image, 0, 0)
+
+      const points = [
+        [0, 0],
+        [width - 1, 0],
+        [0, height - 1],
+        [width - 1, height - 1],
+        [250, 250],
+        [440, 250],
+      ] as const
+      const alphaValues = points.map(
+        ([x, y]) => context.getImageData(x, y, 1, 1).data[3]
+      )
+      return { width, height, alphaValues }
+    }
+  )
+  expect({ width, height }).toEqual({ width: 544, height: 628 })
+  expect(alphaValues.slice(0, 4)).toEqual([0, 0, 0, 0])
+  for (const alpha of alphaValues.slice(4)) {
+    expect(alpha).toBeGreaterThanOrEqual(250)
+  }
 })
