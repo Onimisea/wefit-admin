@@ -12,10 +12,32 @@ export class BackendError extends Error {
       | "unavailable"
       | "timeout"
       | "invalid_response",
-    public readonly retryAfter?: string
+    public readonly retryAfter?: string,
+    // The backend's error code, such as "account_not_found". Never its message or details.
+    public readonly code?: string
   ) {
     super(`Backend request failed (${kind})`)
     this.name = "BackendError"
+  }
+}
+
+const errorCodePattern = /^[a-z_]{1,64}$/
+const maxErrorBodyChars = 4096
+
+async function errorCode(response: Response) {
+  try {
+    const text = await response.text()
+    if (text.length > maxErrorBodyChars) return undefined
+    const body: unknown = JSON.parse(text)
+    const code =
+      body && typeof body === "object" && !Array.isArray(body)
+        ? (body as { error?: unknown }).error
+        : undefined
+    return typeof code === "string" && errorCodePattern.test(code)
+      ? code
+      : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -77,11 +99,11 @@ export async function requestBackend<T>(
     })
     if (!response.ok) {
       const retryAfter = response.headers.get("retry-after") ?? ""
-      await response.body?.cancel()
       throw new BackendError(
         response.status,
         "upstream",
-        /^\d{1,6}$/.test(retryAfter) ? retryAfter : undefined
+        /^\d{1,6}$/.test(retryAfter) ? retryAfter : undefined,
+        await errorCode(response)
       )
     }
     try {

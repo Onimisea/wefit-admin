@@ -13,12 +13,13 @@
     "deploy:staging": "vite build --mode staging && cf deploy --prebuilt --mode staging",
     "deploy:production": "vite build --mode production && cf deploy --prebuilt --mode production",
     "test": "npm run test:coverage && playwright test",
-    "test:coverage": "tsx --tsconfig tests/tsconfig.json --test --experimental-test-coverage --test-coverage-include=app/page.tsx --test-coverage-include=../../packages/ui/src/components/page-frame.tsx --test-coverage-lines=100 --test-coverage-branches=100 tests/admin-page.test.tsx"
+    "test:coverage": "tsx --tsconfig tests/tsconfig.json --test --experimental-test-module-mocks --experimental-test-coverage --test-coverage-include=proxy.ts --test-coverage-include=worker.ts --test-coverage-include=app/page.tsx --test-coverage-include='app/signin/*.tsx' --test-coverage-include='lib/server/*.ts' --test-coverage-include='lib/signin-*.ts' --test-coverage-include='lib/invitation-*.ts' --test-coverage-include='app/api/**/route.ts' --test-coverage-include=../../packages/ui/src/components/page-frame.tsx --test-coverage-lines=100 --test-coverage-branches=100 tests/admin-page.test.tsx tests/auth-guard.test.ts tests/signin.test.tsx tests/signin-route.test.ts tests/invitation-route.test.ts tests/worker.test.ts"
   },
   "dependencies": {
     "@workspace/api": "*",
     "@workspace/ui": "*",
     "next": "16.4.6",
+    "qrcode.react": "^4.2.0",
     "react": "19.3.1",
     "react-aria-components": "^1.22.1",
     "react-dom": "19.3.1"
@@ -27,6 +28,8 @@
     "@cloudflare/vite-plugin": "2.0.0-rc.8",
     "@playwright/test": "~1.65.2",
     "@tailwindcss/postcss": "^4",
+    "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -36,6 +39,7 @@
     "@workspace/typescript-config": "*",
     "cf": "1.0.0-rc.7",
     "eslint": "^10",
+    "jsdom": "^31.0.1",
     "react-server-dom-webpack": "19.3.1",
     "tsx": "^4.23.15",
     "typescript": "^5",

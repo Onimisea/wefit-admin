@@ -76,6 +76,46 @@ test("the shared client reports upstream status and only forwards numeric retry 
   )
 })
 
+test("the shared client keeps only a well-formed error code from the backend", async (t) => {
+  configureBackend(t)
+  const { requestBackend } = await import("@workspace/api/server")
+  for (const [body, code] of [
+    [
+      JSON.stringify({ error: "account_not_found", message: "No account." }),
+      "account_not_found",
+    ],
+    [JSON.stringify({ error: "Not A Code" }), undefined],
+    [JSON.stringify({ error: "x".repeat(65) }), undefined],
+    [JSON.stringify({ error: 404 }), undefined],
+    [JSON.stringify(["account_not_found"]), undefined],
+    [JSON.stringify(null), undefined],
+    ["not json", undefined],
+    [JSON.stringify({ error: "a", pad: "x".repeat(5000) }), undefined],
+  ] as const) {
+    const fetch = t.mock.method(
+      globalThis,
+      "fetch",
+      async () => new Response(body, { status: 404 })
+    )
+    const error = await requestBackend("/v1/auth/signin", {
+      decode: (input) => input,
+    }).catch((caught: unknown) => caught)
+    assert.deepEqual(
+      { ...(error as object), message: (error as Error).message },
+      {
+        status: 404,
+        kind: "upstream",
+        retryAfter: undefined,
+        code,
+        name: "BackendError",
+        message: "Backend request failed (upstream)",
+      }
+    )
+    assert.ok(!JSON.stringify(error).includes("No account."))
+    fetch.mock.restore()
+  }
+})
+
 test("the shared client validates runtime configuration and times out upstream work", async (t) => {
   configureBackend(t)
   const { backendOrigin, requestBackend } =

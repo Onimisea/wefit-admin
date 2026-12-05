@@ -2,3 +2,5 @@
 
 @source "./";
 @source "../components/";
+
+@custom-variant signin-split (@media (width > 960px));
