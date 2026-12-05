@@ -12,6 +12,6 @@ export default defineConfig({
     : {
         command: "npm run dev",
         reuseExistingServer: !process.env.CI,
-        url,
+        url: new URL("/wefit-icon.png", url).href,
       },
 })

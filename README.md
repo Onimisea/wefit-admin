@@ -24,6 +24,18 @@ Set `BACKEND_BASE_URL` to an origin with no path in `apps/home/.env.local` for `
 
 For any future static export, host browser-facing write routes in the platform gateway or use a public API with explicit allowed origins. The current Home app runs on a Worker and supports Route Handlers.
 
+### Admin passkey signin
+
+The Admin Worker uses the server-only `WEFIT_DASHBOARD_KEY` secret for web
+signin. Core must accept `client: "web"` on the signin start and completion
+routes, return an opaque web session at completion, and expose
+`GET /v1/auth/web-session` with `Authorization: WebSession <handle>` and the
+dashboard key. This check returns `{"staff": true}` for a current staff session,
+`{"staff": false}` or `403` for restricted access, and `401` for an invalid
+session. Admin checks staff access before setting its session cookie and on
+every protected request. The Core checkout currently exposes native-token
+signin only.
+
 ### Waitlist signup
 
 | Browser POST | FastAPI POST | Result |
