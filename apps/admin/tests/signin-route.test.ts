@@ -172,6 +172,41 @@ for (const [status, expected, retryAfter] of [
   })
 }
 
+for (const [status, code] of [
+  [404, "account_not_found"],
+  [403, "account_suspended"],
+  [403, "account_unavailable"],
+  [409, "setup_incomplete"],
+  [409, "recovery_in_progress"],
+  [401, "incorrect_password"],
+  [401, "incorrect_code"],
+  [401, "passkey_not_verified"],
+  [401, "sign_in_expired"],
+] as const) {
+  test(`the API's ${code} answer reaches the form with its status`, async (t) => {
+    useBackend(t, () =>
+      Response.json({ error: code, message: "Not passed on." }, { status })
+    )
+
+    const response = await POST(request(password))
+
+    assert.deepEqual(await result(response), { status, body: { error: code } })
+  })
+}
+
+test("an unknown API error code is never passed on", async (t) => {
+  useBackend(t, () =>
+    Response.json({ error: "made_up", message: "Private" }, { status: 404 })
+  )
+
+  const response = await POST(request(password))
+
+  assert.deepEqual(await result(response), {
+    status: 503,
+    body: { error: "unavailable" },
+  })
+})
+
 test("requests from another origin or of the wrong type never reach the API", async (t) => {
   const upstream = useBackend(t, () => Response.json({}))
 

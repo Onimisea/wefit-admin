@@ -51,8 +51,23 @@ export async function readSigninRequest(
   return body.value
 }
 
+// API sign-in refusals the form can explain. Any other code is not passed on.
+const signinRefusals: Record<string, number> = {
+  account_not_found: 404,
+  account_suspended: 403,
+  account_unavailable: 403,
+  setup_incomplete: 409,
+  recovery_in_progress: 409,
+  incorrect_password: 401,
+  incorrect_code: 401,
+  passkey_not_verified: 401,
+  sign_in_expired: 401,
+}
+
 export function signinBackendError(error: unknown) {
   if (error instanceof BackendError) {
+    const refusal = error.code ? signinRefusals[error.code] : undefined
+    if (refusal) return json({ error: error.code }, refusal)
     switch (error.status) {
       case 401:
         return json({ error: "rejected" }, 401)

@@ -549,6 +549,61 @@ for (const [label, reply, message] of [
     "The email or password is incorrect.",
   ],
   [
+    "no account for the email",
+    Response.json({ error: "account_not_found" }, { status: 404 }),
+    "No account uses this email. Ask a super admin for an invitation.",
+  ],
+  [
+    "a wrong password",
+    Response.json({ error: "incorrect_password" }, { status: 401 }),
+    "That password is incorrect. Try again.",
+  ],
+  [
+    "a suspended account",
+    Response.json({ error: "account_suspended" }, { status: 403 }),
+    "This account is suspended. Contact a super admin.",
+  ],
+  [
+    "an account that can't sign in",
+    Response.json({ error: "account_unavailable" }, { status: 403 }),
+    "This account can't sign in right now. Contact a super admin.",
+  ],
+  [
+    "unfinished setup",
+    Response.json({ error: "setup_incomplete" }, { status: 409 }),
+    "This account's setup isn't finished. Use your invitation link to finish it.",
+  ],
+  [
+    "recovery in progress",
+    Response.json({ error: "recovery_in_progress" }, { status: 409 }),
+    "Account recovery is in progress for this account. Contact a super admin.",
+  ],
+  [
+    "an expired sign-in",
+    Response.json({ error: "sign_in_expired" }, { status: 401 }),
+    "This sign-in expired. Start again.",
+  ],
+  [
+    "a passkey that couldn't be verified",
+    Response.json({ error: "passkey_not_verified" }, { status: 401 }),
+    "Your passkey couldn't be verified. Try again or use password + authenticator code.",
+  ],
+  [
+    "a wrong authenticator code",
+    Response.json({ error: "incorrect_code" }, { status: 401 }),
+    "That authenticator code is incorrect or has expired. Enter your password to try again.",
+  ],
+  [
+    "an unknown code",
+    Response.json({ error: "made_up" }, { status: 404 }),
+    "Admin signin is currently unavailable.",
+  ],
+  [
+    "an error body that is not JSON",
+    new Response("oops", { status: 404 }),
+    "Admin signin is currently unavailable.",
+  ],
+  [
     "invalid input",
     Response.json({ error: "invalid_request" }, { status: 422 }),
     "Check what you entered and try again.",

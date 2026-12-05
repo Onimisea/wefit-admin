@@ -33,13 +33,45 @@ const outcomes: Record<
   },
 }
 
+// Sign-in refusals the API names, and what to tell the person instead of "unavailable".
+const refusalMessages: Record<string, string> = {
+  account_not_found:
+    "No account uses this email. Ask a super admin for an invitation.",
+  incorrect_password: "That password is incorrect. Try again.",
+  account_suspended: "This account is suspended. Contact a super admin.",
+  account_unavailable:
+    "This account can't sign in right now. Contact a super admin.",
+  setup_incomplete:
+    "This account's setup isn't finished. Use your invitation link to finish it.",
+  recovery_in_progress:
+    "Account recovery is in progress for this account. Contact a super admin.",
+  sign_in_expired: "This sign-in expired. Start again.",
+  passkey_not_verified:
+    "Your passkey couldn't be verified. Try again or use password + authenticator code.",
+  incorrect_code:
+    "That authenticator code is incorrect or has expired. Enter your password to try again.",
+}
+
 export class SigninResponseError extends Error {
   constructor(
     public status: number,
-    public retryAfter: number
+    public retryAfter: number,
+    // Only a code this form has a message for; anything else is dropped.
+    public code?: string
   ) {
     super("Signin request failed")
   }
+}
+
+async function refusalCode(response: Response) {
+  const body: unknown = await response.json().catch(() => undefined)
+  const code =
+    body && typeof body === "object"
+      ? (body as { error?: unknown }).error
+      : undefined
+  return typeof code === "string" && Object.hasOwn(refusalMessages, code)
+    ? code
+    : undefined
 }
 
 /** Asks the server whether the chosen sign-in method is set up for this account. */
@@ -62,7 +94,8 @@ export async function postSignin(
   if (!response.ok)
     throw new SigninResponseError(
       response.status,
-      Number(response.headers.get("Retry-After"))
+      Number(response.headers.get("Retry-After")),
+      await refusalCode(response)
     )
   return response.json() as Promise<unknown>
 }
@@ -151,7 +184,7 @@ export function totpSigninErrorMessage(error: unknown) {
 }
 
 function completionErrorMessage(error: unknown, rejectedMessage: string) {
-  if (error instanceof SigninResponseError) {
+  if (error instanceof SigninResponseError && !error.code) {
     if (error.status === 403) return "This account has no staff access."
     if (error.status === 401) return rejectedMessage
   }
@@ -168,6 +201,8 @@ export function notifySigninResult(
 
 export function signinErrorMessage(error: unknown) {
   if (error instanceof SigninResponseError) {
+    const refusal = error.code && refusalMessages[error.code]
+    if (refusal) return refusal
     if (error.status === 401) return "The email or password is incorrect."
     if (error.status === 422) return "Check what you entered and try again."
     if (error.status === 429) {
