@@ -193,9 +193,14 @@ test("only a canonical WhatsApp handoff can leave the signup route", async (t) =
     else process.env.BACKEND_BASE_URL = previous
   })
   const text =
-    "Hello%2C%20please%20add%20me%20to%20the%20WeFit%20waitlist%20group."
+    "Hello%2C%20I%27m%20Ada%20Okafor.%20Please%20add%20me%20to%20the%20WeFit%20waitlist%20group."
   const valid = `https://wa.me/15005550006?text=${text}`
   const values = [
+    valid.replace(
+      text,
+      "Hello%2C%20please%20add%20me%20to%20the%20WeFit%20waitlist%20group."
+    ),
+    valid.replace("Ada%20Okafor", "Sam%20Okafor"),
     "invalid",
     `https://fake.example.test/15005550006?text=${text}`,
     valid.replace("https://", "https://user@"),
@@ -224,7 +229,7 @@ test("only a canonical WhatsApp handoff can leave the signup route", async (t) =
     full_name: "Ada Okafor",
     wellness_goal: "Walk each morning.",
   }
-  for (let index = 0; index < 8; index++)
+  for (let index = 0; index < 10; index++)
     assert.equal((await POST(request("/api/waitlist", input))).status, 503)
   const accepted = await POST(request("/api/waitlist", input))
   assert.equal(accepted.status, 201)

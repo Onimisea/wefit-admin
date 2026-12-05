@@ -64,7 +64,7 @@ export function submitWaitlistDetails(token: string, details: DetailsValues) {
   return post(
     "/api/waitlist",
     { ...details, email_verification_token: token },
-    waitlistReceipt
+    waitlistReceipt(details.full_name)
   )
 }
 

@@ -62,7 +62,7 @@ const { WaitlistSignup } =
 const challenge = "A".repeat(43)
 const proof = "B".repeat(43)
 const whatsappUrl =
-  "https://wa.me/15005550006?text=Hello%2C%20please%20add%20me%20to%20the%20WeFit%20waitlist%20group."
+  "https://wa.me/15005550006?text=Hello%2C%20I%27m%20Ada%20Okafor.%20Please%20add%20me%20to%20the%20WeFit%20waitlist%20group."
 
 test("the signup keeps details behind verification and renders only the successful handoff", async (t) => {
   t.after(cleanup)
@@ -149,6 +149,10 @@ test("the signup keeps details behind verification and renders only the successf
   )
   assert.equal(within(form).queryByText(unavailable), null)
   assert.equal(
+    screen.queryByRole("heading", { name: "You’re on the WeFit waitlist!" }),
+    null
+  )
+  assert.equal(
     screen.queryByRole("link", { name: "Send WhatsApp request" }),
     null
   )
@@ -159,10 +163,15 @@ test("the signup keeps details behind verification and renders only the successf
   })
   assert.equal(link.getAttribute("href"), whatsappUrl)
   await notifications.findByText("You’re on the WeFit waitlist.")
-  assert.equal(
-    within(link.parentElement!).queryByText("You’re on the WeFit waitlist."),
-    null
+  const card = within(link.parentElement!)
+  const confirmation = card.getByRole("heading", {
+    name: "You’re on the WeFit waitlist!",
+  })
+  const invitation = card.getByText(
+    "Send us the WhatsApp message so we can add you to the WeFit community. You’ll get quick updates and announcements, plus games, knowledge-sharing, and other fun activities."
   )
+  assert.equal(confirmation.nextElementSibling, invitation)
+  assert.equal(invitation.nextElementSibling, link)
   assert.deepEqual(requests.slice(0, 4), [
     ["/api/waitlist/email", { email: "person@example.com" }],
     ["/api/waitlist/email", { email: "person@example.com" }],

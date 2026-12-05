@@ -2,6 +2,7 @@
 
 import { Card } from "@workspace/ui/components/card"
 import { useState } from "react"
+import { Heading, Text } from "react-aria-components"
 
 import { WaitlistLinkCTA } from "./waitlist-cta"
 import { WaitlistDetailsForm } from "./waitlist-details-form"
@@ -49,6 +50,14 @@ export function WaitlistSignup() {
     case "joined":
       return (
         <Card className="mt-6 bg-wefit-forest/35">
+          <Heading level={2} className="text-lg font-bold text-wefit-lime">
+            You’re on the WeFit waitlist!
+          </Heading>
+          <Text elementType="p" className="text-sm/6 text-wefit-text-secondary">
+            Send us the WhatsApp message so we can add you to the WeFit
+            community. You’ll get quick updates and announcements, plus games,
+            knowledge-sharing, and other fun activities.
+          </Text>
           <WaitlistLinkCTA href={step.whatsappUrl}>
             Send WhatsApp request
           </WaitlistLinkCTA>
