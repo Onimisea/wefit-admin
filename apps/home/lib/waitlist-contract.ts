@@ -67,24 +67,26 @@ export const joinRequest = z.strictObject({
   ...detailsForm.shape,
 }) satisfies z.ZodType<components["schemas"]["CreateWaitlistRequest"]>
 
-const whatsappMessage = "Hello, please add me to the WeFit waitlist group."
-const whatsappLink = z.string().refine((value) => {
-  const url = URL.parse(value)
-  return (
-    url?.origin === "https://wa.me" &&
-    !url.username &&
-    !url.password &&
-    !url.hash &&
-    /^\/[1-9]\d{1,14}$/.test(url.pathname) &&
-    url.searchParams.size === 1 &&
-    url.searchParams.get("text") === whatsappMessage
-  )
-})
-export const waitlistReceipt = z.object({
-  id: z.uuidv7(),
-  status: z.enum(["confirmed", "joined_group"]),
-  whatsapp_url: whatsappLink,
-}) satisfies z.ZodType<components["schemas"]["CreateWaitlistResponse"]>
+const whatsappLink = (fullName: string) =>
+  z.string().refine((value) => {
+    const url = URL.parse(value)
+    return (
+      url?.origin === "https://wa.me" &&
+      !url.username &&
+      !url.password &&
+      !url.hash &&
+      /^\/[1-9]\d{1,14}$/.test(url.pathname) &&
+      url.searchParams.size === 1 &&
+      url.searchParams.get("text") ===
+        `Hello, I'm ${fullName}. Please add me to the WeFit waitlist group.`
+    )
+  })
+export const waitlistReceipt = (fullName: string) =>
+  z.object({
+    id: z.uuidv7(),
+    status: z.enum(["confirmed", "joined_group"]),
+    whatsapp_url: whatsappLink(fullName),
+  }) satisfies z.ZodType<components["schemas"]["CreateWaitlistResponse"]>
 
 export const duplicateMessage =
   "Congratulations, you are already in the waitlist"

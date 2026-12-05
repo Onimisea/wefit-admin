@@ -92,7 +92,12 @@ test("a browser can verify email, join once and open the WhatsApp handoff", asyn
   expect((await recovered.json()).id).toBe(committedId)
   const joined = "You’re on the WeFit waitlist."
   await expect(notifications.getByText(joined, { exact: true })).toBeVisible()
-  await expect(main.getByText(joined, { exact: true })).toHaveCount(0)
+  await expect(
+    main.getByRole("heading", { name: "You’re on the WeFit waitlist!" })
+  ).toBeVisible()
+  await expect(
+    main.getByText(/Send us the WhatsApp message so we can add you/)
+  ).toBeVisible()
   const handoff = page.getByRole("link", { name: "Send WhatsApp request" })
   await expect(handoff).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+\?text=/)
   await handoff.hover()
@@ -100,7 +105,7 @@ test("a browser can verify email, join once and open the WhatsApp handoff", asyn
   await expect(handoff).toHaveCSS("background-color", "rgb(255, 107, 74)")
   const url = new URL((await handoff.getAttribute("href"))!)
   expect(url.searchParams.get("text")).toBe(
-    "Hello, please add me to the WeFit waitlist group."
+    "Hello, I'm Ada Okafor. Please add me to the WeFit waitlist group."
   )
 
   await page.route("https://wa.me/**", (route) =>
@@ -116,5 +121,8 @@ test("a browser can verify email, join once and open the WhatsApp handoff", asyn
     notifications.getByText(duplicate, { exact: true })
   ).toBeVisible()
   await expect(main.getByText(duplicate, { exact: true })).toHaveCount(0)
+  await expect(
+    main.getByRole("heading", { name: "You’re on the WeFit waitlist!" })
+  ).toHaveCount(0)
   await expect(handoff).toHaveCount(0)
 })
