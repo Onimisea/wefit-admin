@@ -1,6 +1,6 @@
 # WeFit web workspace
 
-Home (`apps/home`) is the public WeFit marketing app. It uses Next.js and the shared `@workspace/ui` package.
+Home (`apps/home`) is the public WeFit marketing app. Admin (`apps/admin`) is the WeFit dashboard app. Both use Next.js and the shared `@workspace/ui` package. Run Admin locally with `npm run dev --workspace admin` on port 3001.
 
 ## Shared libraries
 
@@ -86,14 +86,16 @@ Each Worker connects to `Onimisea/wefit-admin` with Cloudflare Workers Builds.
 | --- | --- | --- | --- |
 | `staging` | `wefit-home-staging` | `staging.wefitwow.com` | `npm run deploy:staging --workspace home` |
 | `main` | `wefit-home-production` | `wefitwow.com` | `npm run deploy:production --workspace home` |
+| `staging` | `wefit-admin-staging` | `staging-admin.wefitwow.com` | `npm run deploy:staging --workspace admin` |
+| `main` | `wefit-admin-production` | `admin.wefitwow.com` | `npm run deploy:production --workspace admin` |
 
-Set both Workers’ build root to `/`, set `NODE_VERSION=24.22.1`, and disable preview builds. Workers Builds installs dependencies using the repository’s npm lockfile and `packageManager` setting. Use the same build command for both Workers:
+Set each Worker’s build root to `/`, set `NODE_VERSION=24.22.1`, and disable preview builds. Workers Builds installs dependencies using the repository’s npm lockfile and `packageManager` setting. Use the same build command for all Workers:
 
 ```sh
 npm run lint && npm run typecheck
 ```
 
-Each deploy command builds Home with vinext and deploys the configured Worker and domain. Use Worker-level Cloudflare Access for staging. The production custom domain serves the public site. Version and `workers.dev` URLs are disabled in both environments. Store future runtime secrets in the corresponding Worker’s settings.
+Each deploy command builds its app with vinext and deploys the configured Worker and domain. Use Worker-level Cloudflare Access for Home staging and both Admin environments. Home production serves the public site. Version and `workers.dev` URLs are disabled in both environments. Store future runtime secrets in the corresponding Worker’s settings.
 
 ## Adding components
 

@@ -1,3 +1,4 @@
+import { PageFrame } from "@workspace/ui/components/page-frame"
 import type { Metadata } from "next"
 
 import { WaitlistAbout } from "@/components/waitlist/waitlist-about"
@@ -13,17 +14,10 @@ export const metadata: Metadata = {
 
 export default function WaitlistPage() {
   return (
-    <div className="max-w-wefit-page mx-auto min-h-screen" id="top">
-      <WaitlistHeader />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="focus-visible:wefit-focus"
-      >
-        <WaitlistHero />
-        <WaitlistHighlights />
-        <WaitlistAbout />
-      </main>
-    </div>
+    <PageFrame header={<WaitlistHeader />}>
+      <WaitlistHero />
+      <WaitlistHighlights />
+      <WaitlistAbout />
+    </PageFrame>
   )
 }

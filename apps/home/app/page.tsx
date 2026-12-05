@@ -1,3 +1,5 @@
+import { PageFrame } from "@workspace/ui/components/page-frame"
+
 import { HomeChainReaction } from "@/components/home-chain-reaction"
 import { HomeFooter } from "@/components/home-footer"
 import { HomeFooterBottom } from "@/components/home-footer-bottom"
@@ -12,25 +14,18 @@ import { HomeShift } from "@/components/home-shift"
 export default function Page() {
   return (
     <>
-      <div className="max-w-wefit-page mx-auto min-h-screen" id="top">
-        <HomeHeader />
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="focus-visible:wefit-focus"
-        >
-          <HomeHero />
-          <HomeProblem />
-          <HomeChainReaction />
-          <HomeSectionDivider />
-          <HomeShift />
-          <HomeSectionDivider />
-          <div className="home-how-it-works-band">
-            <HomeHowItWorks />
-          </div>
-          <HomeReasonsAndFaq />
-        </main>
-      </div>
+      <PageFrame header={<HomeHeader />}>
+        <HomeHero />
+        <HomeProblem />
+        <HomeChainReaction />
+        <HomeSectionDivider />
+        <HomeShift />
+        <HomeSectionDivider />
+        <div className="home-how-it-works-band">
+          <HomeHowItWorks />
+        </div>
+        <HomeReasonsAndFaq />
+      </PageFrame>
       <HomeFooter />
       <HomeFooterBottom />
     </>
