@@ -1,8 +1,10 @@
 import { BackendError, requestBackend } from "@workspace/api/server"
+import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { flowHandle } from "../signin-contract"
 import type { AdminAccess } from "./auth-guard"
+import { json } from "./signin-http"
 
 export const adminSessionCookie = "__Host-wefit_admin"
 
@@ -38,4 +40,28 @@ export async function verifyAdminSession(handle: string): Promise<AdminAccess> {
     }
     return "session_unavailable"
   }
+}
+
+export async function completeAdminSession(data: z.infer<typeof webSession>) {
+  const maxAge = data.expires_at - Math.floor(Date.now() / 1000)
+  if (maxAge <= 0) return json({ error: "rejected" }, 401)
+
+  const access = await verifyAdminSession(data.web_session)
+  if (access === "forbidden") return json({ error: "no_staff_access" }, 403)
+  if (access === "session_expired") return json({ error: "rejected" }, 401)
+  if (access === "session_unavailable")
+    return json({ error: "unavailable" }, 503)
+
+  const response = NextResponse.json(
+    { result: "authenticated" },
+    { headers: { "Cache-Control": "no-store" } }
+  )
+  response.cookies.set(adminSessionCookie, data.web_session, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    path: "/",
+    maxAge,
+  })
+  return response
 }

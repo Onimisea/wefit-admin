@@ -69,7 +69,7 @@ test("a passkey start sends only the email and method to the sign-in API", async
   assert.deepEqual(JSON.parse(String(options.body)), passkey)
 })
 
-test("a password start sends the password and never returns the flow handle", async (t) => {
+test("a password start returns the authenticator challenge handle", async (t) => {
   const upstream = useBackend(t, () =>
     Response.json({ step: "totp", flow_id: handle })
   )
@@ -77,14 +77,26 @@ test("a password start sends the password and never returns the flow handle", as
   const response = await POST(request(password))
   const body = await result(response)
 
-  assert.deepEqual(body, { status: 200, body: { result: "code_required" } })
-  assert.ok(!JSON.stringify(body).includes(handle))
+  assert.deepEqual(body, {
+    status: 200,
+    body: { result: "code_required", flow_id: handle },
+  })
   const options = upstream.mock.calls[0]!.arguments[1] as RequestInit
   assert.deepEqual(JSON.parse(String(options.body)), password)
 })
 
+test("a password start requires a valid authenticator challenge handle", async (t) => {
+  useBackend(t, () => Response.json({ step: "totp" }))
+  assert.deepEqual(await result(await POST(request(password))), {
+    status: 503,
+    body: { error: "unavailable" },
+  })
+})
+
 test("signin accepts 8 to 32 characters, counting each emoji once, without altering the password", async (t) => {
-  const upstream = useBackend(t, () => Response.json({ step: "totp" }))
+  const upstream = useBackend(t, () =>
+    Response.json({ step: "totp", flow_id: handle })
+  )
   for (const value of ["x".repeat(8), " 🙂" + "🙂".repeat(29) + " "]) {
     assert.equal(
       (await POST(request({ ...password, password: value }))).status,
@@ -289,6 +301,49 @@ test("Core-confirmed staff signin sets a secure opaque session cookie", async (t
   )
 })
 
+test("configured password signin completes the same web challenge and sets the staff cookie", async (t) => {
+  setDashboardKey(t, "test-dashboard-key")
+  const answer = { step: "totp", flow_id: handle, code: "012345" }
+  const responses = [
+    Response.json({ step: "totp", flow_id: handle }),
+    issuedSession(),
+    Response.json({ staff: true }),
+  ]
+  const upstream = useBackend(t, () => responses.shift()!)
+  assert.deepEqual(await result(await POST(request(password))), {
+    status: 200,
+    body: { result: "code_required", flow_id: handle },
+  })
+  const completed = await complete(request(answer))
+  assert.deepEqual(await result(completed), {
+    status: 200,
+    body: { result: "authenticated" },
+  })
+  assert.match(
+    completed.headers.get("set-cookie")!,
+    /__Host-wefit_admin=.*Secure.*HttpOnly/i
+  )
+  assert.equal(upstream.mock.callCount(), 3)
+  for (const [index, expected, path] of [
+    [0, password, "/v1/auth/signin"],
+    [1, answer, "/v1/auth/signin/complete"],
+  ] as const) {
+    const [url, options] = upstream.mock.calls[index]!.arguments as [
+      URL,
+      RequestInit,
+    ]
+    assert.equal(String(url), backend + path)
+    assert.equal(
+      new Headers(options.headers).get("x-wefit-dashboard-key"),
+      "test-dashboard-key"
+    )
+    assert.deepEqual(JSON.parse(String(options.body)), {
+      ...expected,
+      client: "web",
+    })
+  }
+})
+
 test("without the dashboard key, completion stays closed and sends nothing to Core", async (t) => {
   setDashboardKey(t, undefined)
   const upstream = useBackend(t, () => issuedSession())
@@ -301,6 +356,11 @@ test("without the dashboard key, completion stays closed and sends nothing to Co
 test("malformed completion bodies are rejected at the Admin boundary", async () => {
   assert.equal(
     (await complete(request({ ...challengeAnswer, flow_id: "invalid" })))
+      .status,
+    422
+  )
+  assert.equal(
+    (await complete(request({ step: "totp", flow_id: handle, code: 123456 })))
       .status,
     422
   )

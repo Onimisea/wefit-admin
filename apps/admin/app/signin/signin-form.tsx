@@ -29,13 +29,22 @@ import { z } from "zod"
 
 import {
   finishPasskeySignin,
-  notifyCodeStepUnavailable,
+  finishTotpSignin,
   notifySigninResult,
   passkeySigninErrorMessage,
   signinErrorMessage,
   startSignin,
+  totpSigninErrorMessage,
 } from "@/lib/signin-client"
-import { signinPassword, workEmail } from "@/lib/signin-contract"
+import { invitationUnavailable } from "@/lib/invitation-client"
+import {
+  signinCode,
+  signinPassword,
+  workEmail,
+  type SigninCompletion,
+  type SigninRequest,
+  type SigninResult,
+} from "@/lib/signin-contract"
 
 // The password stays exactly as typed; it is only required for the password method.
 const signinForm = z.object({
@@ -45,7 +54,8 @@ const signinForm = z.object({
 })
 
 const passwordSigninForm = signinForm.extend({ password: signinPassword })
-const signinFieldWidth = "signin-split:max-w-none mobile-xl:max-w-[50vw]"
+const totpSigninForm = signinForm.extend({ code: signinCode })
+export const signinFieldWidth = "signin-split:max-w-none mobile-xl:max-w-[50vw]"
 
 export function SigninIntro() {
   return (
@@ -71,17 +81,31 @@ export function SigninIntro() {
   )
 }
 
-export function SigninForm() {
+type InvitationSignin = {
+  email: string
+  method?: SigninRequest["method"]
+  totpFlowId?: string
+  feedback?: string
+  start: (request: SigninRequest) => Promise<SigninResult>
+  complete: (answer: SigninCompletion) => Promise<void>
+  onUnavailable: () => void
+}
+
+export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
   const router = useRouter()
   const emailId = useId()
   const errorId = emailId + "-error"
   const passwordFieldsId = useId()
-  const [usesPassword, setUsesPassword] = useState(false)
+  const [usesPassword, setUsesPassword] = useState(
+    invitation?.method === "password_totp"
+  )
   const [passwordVisible, setPasswordVisible] = useState(false)
-  const [passkeyStatus, setPasskeyStatus] = useState("")
-  const [passkeyError, setPasskeyError] = useState("")
-  // The code step opens only after the API confirms the password and an authenticator.
-  const [needsCode, setNeedsCode] = useState(false)
+  const [status, setStatus] = useState("")
+  const [feedback, setFeedback] = useState(invitation?.feedback ?? "")
+  const [totpFlowId, setTotpFlowId] = useState<string | null>(
+    invitation?.totpFlowId ?? null
+  )
+  const needsCode = totpFlowId !== null
   const passwordId = passwordFieldsId + "-password"
   const passwordErrorId = passwordId + "-error"
   const codeId = passwordFieldsId + "-code"
@@ -89,14 +113,23 @@ export function SigninForm() {
   const {
     register,
     handleSubmit,
-    setError,
+    resetField,
     formState: { errors, isSubmitting },
   } = useForm<z.infer<typeof signinForm>>({
     resolver: zodResolver(
-      usesPassword && !needsCode ? passwordSigninForm : signinForm
+      usesPassword
+        ? needsCode
+          ? totpSigninForm
+          : passwordSigninForm
+        : signinForm
     ),
-    defaultValues: { email: "", password: "", code: "" },
+    defaultValues: { email: invitation?.email ?? "", password: "", code: "" },
   })
+
+  function resetTotpChallenge() {
+    resetField("code")
+    setTotpFlowId(null)
+  }
 
   return (
     <Form
@@ -105,40 +138,57 @@ export function SigninForm() {
       validationBehavior="aria"
       className="mt-6 grid grid-cols-1 gap-3"
       onSubmit={handleSubmit(async ({ email, password, code }) => {
-        setPasskeyError("")
-        if (!usesPassword) setPasskeyStatus("Preparing passkey…")
-        if (usesPassword && needsCode) {
-          if (!/^\d{6}$/.test(code)) {
-            setError("code", {
-              message: "Enter the 6-digit code from your authenticator app.",
-            })
+        setFeedback("")
+        if (!usesPassword) setStatus("Preparing passkey…")
+        try {
+          if (totpFlowId !== null) {
+            setStatus(
+              invitation ? "Finishing setup…" : "Verifying authenticator code…"
+            )
+            if (invitation)
+              await invitation.complete({
+                step: "totp",
+                flow_id: totpFlowId,
+                code,
+              })
+            else await finishTotpSignin(totpFlowId, code)
+            router.replace("/")
             return
           }
-          notifyCodeStepUnavailable()
-          return
-        }
-        try {
-          const result = await startSignin(
+          const result = await (invitation?.start ?? startSignin)(
             usesPassword
               ? { email, method: "password_totp", password }
               : { email, method: "passkey" }
           )
           if (result.result === "passkey_ready") {
-            setPasskeyStatus("Confirm with your passkey.")
-            await finishPasskeySignin(result, () => {
-              setPasskeyStatus("Verifying passkey…")
-            })
+            setStatus("Confirm with your passkey.")
+            await finishPasskeySignin(
+              result,
+              () =>
+                setStatus(
+                  invitation ? "Finishing setup…" : "Verifying passkey…"
+                ),
+              invitation?.complete
+            )
             router.replace("/")
             return
           }
           notifySigninResult(result.result)
           setPasswordVisible(false)
-          setNeedsCode(result.result === "code_required")
+          if (result.result === "code_required") {
+            resetField("password")
+            setTotpFlowId(result.flow_id)
+          }
         } catch (error) {
-          if (usesPassword) toast.error(signinErrorMessage(error))
-          else setPasskeyError(passkeySigninErrorMessage(error))
+          if (invitation && invitationUnavailable(error)) {
+            invitation.onUnavailable()
+          } else if (needsCode) {
+            resetTotpChallenge()
+            setFeedback(totpSigninErrorMessage(error))
+          } else if (usesPassword) toast.error(signinErrorMessage(error))
+          else setFeedback(passkeySigninErrorMessage(error))
         } finally {
-          setPasskeyStatus("")
+          setStatus("")
         }
       })}
     >
@@ -156,13 +206,18 @@ export function SigninForm() {
           )}
         >
           <Input
-            {...register("email", { onChange: () => setNeedsCode(false) })}
+            {...register("email", {
+              onChange: () => {
+                resetTotpChallenge()
+                setFeedback("")
+              },
+            })}
             id={emailId}
             type="email"
             autoComplete="username"
             placeholder="name@wefitwow.com"
             required
-            readOnly={isSubmitting}
+            readOnly={isSubmitting || Boolean(invitation)}
             aria-invalid={Boolean(errors.email)}
             aria-describedby={errors.email && errorId}
             className={cn(pillInputClassName, "md:w-auto md:flex-1")}
@@ -182,14 +237,14 @@ export function SigninForm() {
           className="text-left"
         />
       </Field>
-      {passkeyStatus && (
+      {status && (
         <FieldDescription role="status" className="text-left">
-          {passkeyStatus}
+          {status}
         </FieldDescription>
       )}
-      {passkeyError && (
+      {feedback && (
         <FieldDescription role="alert" className="text-destructive">
-          {passkeyError}
+          {feedback}
         </FieldDescription>
       )}
       <FieldGroup
@@ -270,6 +325,7 @@ export function SigninForm() {
                   autoFocus
                   aria-invalid={Boolean(errors.code)}
                   aria-describedby={errors.code && codeErrorId}
+                  readOnly={isSubmitting}
                   className={pillInputClassName}
                 />
               </FieldContent>
@@ -291,8 +347,8 @@ export function SigninForm() {
         onPress={() => {
           setUsesPassword(!usesPassword)
           setPasswordVisible(false)
-          setNeedsCode(false)
-          setPasskeyError("")
+          resetTotpChallenge()
+          setFeedback("")
         }}
       >
         {usesPassword

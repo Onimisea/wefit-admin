@@ -81,6 +81,8 @@ test("signin shows the original logo and two separate artwork layers", (t) => {
   }
 })
 
+const totpChallenge = { result: "code_required", flow_id: "T".repeat(43) }
+
 type Reply = Response | Error
 
 function mockSignin(t: TestContext, reply: Reply) {
@@ -115,7 +117,7 @@ async function usePassword() {
 }
 
 test("the password visibility control preserves the value and remasks on return", async (t) => {
-  const fetch = mockSignin(t, Response.json({ result: "code_required" }))
+  const fetch = mockSignin(t, Response.json(totpChallenge))
   renderForm(t)
   const input = await usePassword()
   assert.equal(input.getAttribute("type"), "password")
@@ -138,7 +140,7 @@ for (const [label, value] of [
   ["an overlong", "x".repeat(33)],
 ] as const) {
   test(`signin displays an inline error for ${label} password before calling the API`, async (t) => {
-    const fetch = mockSignin(t, Response.json({ result: "code_required" }))
+    const fetch = mockSignin(t, Response.json(totpChallenge))
     const { form, email } = renderForm(t)
     fireEvent.change(email, { target: { value: "staff@example.org" } })
     const input = await usePassword()
@@ -153,7 +155,7 @@ for (const [label, value] of [
 
 test("signin counts each emoji in a password as one character, like the API", async (t) => {
   mockToasts(t)
-  const fetch = mockSignin(t, Response.json({ result: "code_required" }))
+  const fetch = mockSignin(t, Response.json(totpChallenge))
   const { form, email } = renderForm(t)
   fireEvent.change(email, { target: { value: "staff@example.org" } })
   fireEvent.change(await usePassword(), {
@@ -359,9 +361,27 @@ test("a passkey start without a passkey explains how to set one up", async (t) =
   ])
 })
 
-async function atCodeStep(t: TestContext) {
+test("a failed passkey start keeps the user on signin", async (t) => {
+  replaceRoute.mock.resetCalls()
+  const fetch = mockSignin(t, new Response(null, { status: 503 }))
+  const { form, email } = renderForm(t)
+
+  fireEvent.change(email, { target: { value: "staff@wefitwow.com" } })
+  fireEvent.submit(form)
+
+  await screen.findByText("Admin signin is currently unavailable.")
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(replaceRoute.mock.callCount(), 0)
+})
+
+async function atCodeStep(
+  t: TestContext,
+  complete?: () => Response | Promise<Response>
+) {
   const toasts = mockToasts(t)
-  const fetch = mockSignin(t, Response.json({ result: "code_required" }))
+  const fetch = t.mock.method(globalThis, "fetch", async (path: string) =>
+    path === "/api/signin" ? Response.json(totpChallenge) : complete!()
+  )
   const { form, email } = renderForm(t)
   fireEvent.change(email, { target: { value: "staff@wefitwow.com" } })
   fireEvent.change(await usePassword(), {
@@ -402,23 +422,78 @@ test("a correct password with an authenticator moves on to the code step", async
   )
 })
 
-test("the code step needs six digits and never sends the code", async (t) => {
-  const { toasts, fetch, form, code } = await atCodeStep(t)
+test("the code step stops invalid codes before making a request", async (t) => {
+  const { fetch, form, code } = await atCodeStep(t)
 
   fireEvent.change(code, { target: { value: "12a45" } })
   fireEvent.submit(form)
   await screen.findByText("Enter the 6-digit code from your authenticator app.")
   assert.equal(code.getAttribute("aria-invalid"), "true")
-  assert.equal(toasts.warning.mock.callCount(), 0)
-
-  fireEvent.change(code, { target: { value: "123456" } })
-  fireEvent.submit(form)
-  await waitFor(() => assert.equal(toasts.warning.mock.callCount(), 1))
-  assert.deepEqual(toasts.warning.mock.calls[0]?.arguments, [
-    "Finishing sign-in with your authenticator code isn’t available in the dashboard yet.",
-  ])
   assert.equal(fetch.mock.callCount(), 1)
 })
+
+test("the authenticator code is verified before redirecting to Overview", async (t) => {
+  replaceRoute.mock.resetCalls()
+  let finishVerification!: (response: Response) => void
+  const verification = new Promise<Response>((resolve) => {
+    finishVerification = resolve
+  })
+  const { fetch, form, code } = await atCodeStep(t, () => verification)
+
+  fireEvent.change(code, { target: { value: "012345" } })
+  fireEvent.submit(form)
+  await screen.findByText("Verifying authenticator code…")
+  assert.equal(replaceRoute.mock.callCount(), 0)
+  const [path, options] = fetch.mock.calls[1]!.arguments as unknown as [
+    string,
+    RequestInit,
+  ]
+  assert.equal(path, "/api/signin/complete")
+  assert.equal(options.credentials, "same-origin")
+  assert.deepEqual(JSON.parse(String(options.body)), {
+    step: "totp",
+    flow_id: totpChallenge.flow_id,
+    code: "012345",
+  })
+  finishVerification(Response.json({ result: "authenticated" }))
+  await waitFor(() =>
+    assert.deepEqual(replaceRoute.mock.calls[0]?.arguments, ["/"])
+  )
+})
+
+for (const [status, message] of [
+  [
+    401,
+    "The authenticator code was incorrect or the signin expired. Enter your password to try again.",
+  ],
+  [403, "This account has no staff access."],
+  [503, "Admin signin is currently unavailable."],
+] as const) {
+  test(`authenticator completion keeps the user on signin after ${status}`, async (t) => {
+    replaceRoute.mock.resetCalls()
+    const { form, code } = await atCodeStep(
+      t,
+      () => new Response(null, { status })
+    )
+    fireEvent.change(code, { target: { value: "012345" } })
+    fireEvent.submit(form)
+    const feedback = await screen.findByText(message)
+    assert.equal(feedback.getAttribute("role"), "alert")
+    const password = (await screen.findByLabelText(
+      "Password"
+    )) as HTMLInputElement
+    assert.equal(password.value, "")
+    assert.equal(screen.queryByLabelText("Authenticator code"), null)
+    assert.equal(replaceRoute.mock.callCount(), 0)
+
+    fireEvent.change(password, { target: { value: "Str0ng!Password" } })
+    fireEvent.submit(form)
+    const newCode = (await screen.findByLabelText(
+      "Authenticator code"
+    )) as HTMLInputElement
+    assert.equal(newCode.value, "")
+  })
+}
 
 test("changing the email or the method returns to the password step", async (t) => {
   const { email } = await atCodeStep(t)
@@ -455,7 +530,7 @@ test("a correct password without an authenticator explains how to add one", asyn
 
 test("the password method needs a password before calling the API", async (t) => {
   mockToasts(t)
-  const fetch = mockSignin(t, Response.json({ result: "code_required" }))
+  const fetch = mockSignin(t, Response.json(totpChallenge))
   const { form, email } = renderForm(t)
 
   fireEvent.change(email, { target: { value: "staff@wefitwow.com" } })
@@ -542,3 +617,330 @@ test("the secondary action reveals and hides the password method", async (t) => 
   )
   assert.equal(screen.queryByLabelText("Password"), null)
 })
+
+const inviteToken = "T".repeat(43)
+const inviteDetails = {
+  account: "new",
+  email: "invitee@example.org",
+  role: "Waitlist Admin",
+  continuation: "I".repeat(43),
+}
+const inviteTotp = {
+  step: "provision_totp",
+  flow_id: "F".repeat(43),
+  provisioning_uri: "otpauth://totp/WeFit?secret=JBSWY3DPEHPK3PXP",
+}
+const invitePasskey = {
+  step: "create_passkey",
+  flow_id: inviteTotp.flow_id,
+  public_key: {
+    challenge: "YWJj",
+    rp: { name: "WeFit" },
+    user: { id: "YWJj", name: inviteDetails.email, displayName: "Invitee" },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+  },
+}
+const newPassword = "TestPassword1!"
+
+function invitePage(
+  t: TestContext,
+  respond: (action: string, body: Record<string, unknown>) => Response,
+  token = inviteToken
+) {
+  mockToasts(t)
+  replaceRoute.mock.resetCalls()
+  window.history.replaceState(null, "", "/signin#token=" + token)
+  t.after(() => window.history.replaceState(null, "", "/signin"))
+  const bodies: Record<string, unknown>[] = []
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (path: string, options: RequestInit) => {
+      assert.equal(path, "/api/signin/invitation")
+      const body = JSON.parse(String(options.body))
+      bodies.push(body)
+      return respond(body.action, body)
+    }
+  )
+  t.after(cleanup)
+  render(<SigninPage />)
+  return bodies
+}
+
+async function startAuthenticatorSetup() {
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Use password and authenticator app",
+    })
+  )
+  return screen.findByRole("form", { name: "Authenticator setup" })
+}
+
+async function fillAuthenticatorSetup() {
+  const form = await startAuthenticatorSetup()
+  fireEvent.change(screen.getByLabelText("New password"), {
+    target: { value: newPassword },
+  })
+  fireEvent.change(screen.getByLabelText("Authenticator code"), {
+    target: { value: "012345" },
+  })
+  return form
+}
+
+test("an invalid invitation is removed from the URL without calling Core", async (t) => {
+  const bodies = invitePage(
+    t,
+    () => {
+      throw new Error("Unexpected request")
+    },
+    "bad"
+  )
+  await screen.findByRole("heading", { name: "Invitation unavailable" })
+  assert.equal(window.location.hash, "")
+  assert.equal(bodies.length, 0)
+  fireEvent.click(screen.getByRole("button", { name: "Go to signin" }))
+  await screen.findByRole("heading", { name: "Sign in to WeFit Admin" })
+})
+
+test("a temporary invitation lookup failure can retry from memory", async (t) => {
+  let attempts = 0
+  invitePage(t, () =>
+    ++attempts === 1
+      ? new Response(null, { status: 503 })
+      : Response.json(inviteDetails)
+  )
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Retry invitation" })
+  )
+  await screen.findByRole("button", { name: "Set up a passkey" })
+  assert.equal(attempts, 2)
+})
+
+test("a cancelled invitation displays unavailable", async (t) => {
+  invitePage(t, () => new Response(null, { status: 404 }))
+  await screen.findByRole("heading", { name: "Invitation unavailable" })
+})
+
+test("a new invitee sets up an authenticator, signs in with a fresh code, then opens Overview", async (t) => {
+  const replies = [
+    inviteDetails,
+    inviteTotp,
+    { step: "sign_in" },
+    { result: "code_required", flow_id: challenge.flow_id },
+    { result: "authenticated" },
+  ]
+  const bodies = invitePage(t, () => Response.json(replies.shift()))
+  const email = (await screen.findByLabelText("Work email")) as HTMLInputElement
+  assert.equal(email.value, inviteDetails.email)
+  assert.equal(email.readOnly, true)
+  assert.ok(screen.getByText(inviteDetails.role))
+  assert.deepEqual(bodies, [{ action: "validate", token: inviteToken }])
+
+  const form = await startAuthenticatorSetup()
+  assert.ok(screen.getByRole("img", { name: "Authenticator setup QR code" }))
+  assert.ok(screen.getByText("JBSWY3DPEHPK3PXP"))
+  const password = screen.getByLabelText("New password")
+  const code = screen.getByLabelText("Authenticator code")
+  fireEvent.click(screen.getByRole("button", { name: "Show password" }))
+  assert.equal(password.getAttribute("type"), "text")
+  fireEvent.click(screen.getByRole("button", { name: "Hide password" }))
+  assert.equal(password.getAttribute("type"), "password")
+  fireEvent.change(password, { target: { value: " BadPassword1!" } })
+  fireEvent.submit(form)
+  await screen.findByText(
+    "Use printable characters with no leading or trailing space."
+  )
+  fireEvent.change(password, { target: { value: "NoSymbols1" } })
+  fireEvent.submit(form)
+  await screen.findByText(
+    "Include an uppercase letter, a lowercase letter, a digit, and a symbol."
+  )
+  fireEvent.change(password, { target: { value: newPassword } })
+  fireEvent.change(code, { target: { value: "012345" } })
+  fireEvent.submit(form)
+
+  const signin = await screen.findByRole("form", { name: "Admin signin" })
+  const freshCode = screen.getByLabelText(
+    "Authenticator code"
+  ) as HTMLInputElement
+  assert.equal(freshCode.value, "")
+  assert.deepEqual(
+    bodies.map((body) => body.action),
+    ["validate", "enroll", "enroll_complete", "signin"]
+  )
+  assert.equal(replaceRoute.mock.callCount(), 0)
+  fireEvent.change(freshCode, { target: { value: "065432" } })
+  fireEvent.submit(signin)
+  await waitFor(() =>
+    assert.deepEqual(replaceRoute.mock.calls[0]?.arguments, ["/"])
+  )
+  assert.deepEqual(bodies.at(-1), {
+    action: "signin_complete",
+    token: inviteToken,
+    continuation: inviteDetails.continuation,
+    answer: { step: "totp", flow_id: challenge.flow_id, code: "065432" },
+  })
+})
+
+function installInvitePasskey(t: TestContext, cancelled: boolean) {
+  class TestCredential {
+    constructor(private response: "enroll" | "signin") {}
+    static parseCreationOptionsFromJSON(options: unknown) {
+      assert.deepEqual(options, invitePasskey.public_key)
+      return options
+    }
+    static parseRequestOptionsFromJSON(options: unknown) {
+      assert.deepEqual(options, challenge.public_key)
+      return options
+    }
+    toJSON() {
+      return this.response === "signin"
+        ? assertion
+        : {
+            ...assertion,
+            response: { clientDataJSON: "YWJj", attestationObject: "YWJj" },
+          }
+    }
+  }
+  Object.defineProperty(globalThis, "PublicKeyCredential", {
+    configurable: true,
+    value: TestCredential,
+  })
+  Object.defineProperty(navigator, "credentials", {
+    configurable: true,
+    value: {
+      async create() {
+        return cancelled ? null : new TestCredential("enroll")
+      },
+      async get() {
+        return new TestCredential("signin")
+      },
+    },
+  })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "PublicKeyCredential")
+    Reflect.deleteProperty(navigator, "credentials")
+  })
+}
+
+for (const [label, status] of [
+  ["opens Overview", 200],
+  ["handles role changes", 409],
+  ["allows retry after slow signin", 503],
+] as const) {
+  test("new passkey setup " + label, async (t) => {
+    installInvitePasskey(t, false)
+    const replies = [
+      Response.json(inviteDetails),
+      Response.json(invitePasskey),
+      Response.json({ step: "sign_in" }),
+      Response.json(challenge),
+      Response.json({ result: "authenticated" }, { status }),
+    ]
+    const bodies = invitePage(t, () => replies.shift()!)
+    fireEvent.submit(
+      (await screen.findByRole("button", { name: "Set up a passkey" })).closest(
+        "form"
+      )!
+    )
+    if (status === 200)
+      await waitFor(() =>
+        assert.deepEqual(replaceRoute.mock.calls[0]?.arguments, ["/"])
+      )
+    else
+      await screen.findByText(
+        status === 409
+          ? "Invitation unavailable"
+          : "Admin signin is currently unavailable."
+      )
+    assert.deepEqual(
+      bodies.map((body) => body.action),
+      ["validate", "enroll", "enroll_complete", "signin", "signin_complete"]
+    )
+    assert.equal(replaceRoute.mock.callCount(), status === 200 ? 1 : 0)
+  })
+}
+
+for (const supported of [true, false]) {
+  test(`a new invitee can choose the authenticator after passkey setup is interrupted (supported=${supported})`, async (t) => {
+    if (supported) installInvitePasskey(t, true)
+    const bodies = invitePage(t, (action) =>
+      Response.json(action === "validate" ? inviteDetails : invitePasskey)
+    )
+    fireEvent.submit(
+      (await screen.findByRole("button", { name: "Set up a passkey" })).closest(
+        "form"
+      )!
+    )
+    await screen.findByText(
+      "Passkey setup was cancelled or timed out. Try again or use an authenticator app."
+    )
+    assert.ok(
+      screen.getByRole("button", { name: "Use password and authenticator app" })
+    )
+    assert.deepEqual(
+      bodies.map((body) => body.action),
+      ["validate", "enroll"]
+    )
+  })
+}
+
+for (const [rejectedAction, status, message] of [
+  ["enroll", 404, "Invitation unavailable"],
+  ["enroll_complete", 404, "Invitation unavailable"],
+  [
+    "enroll_complete",
+    401,
+    "We couldn’t verify your setup. Start again to get a fresh challenge.",
+  ],
+  ["signin", 503, "Admin signin is currently unavailable."],
+  ["signin", 200, "Choose your enrolled signin method to finish setup."],
+] as const) {
+  test(`authenticator invitation handles ${rejectedAction} result ${status}`, async (t) => {
+    invitePage(t, (action) => {
+      if (action === rejectedAction)
+        return new Response(JSON.stringify({ result: "setup_totp" }), {
+          status,
+        })
+      if (action === "validate") return Response.json(inviteDetails)
+      if (action === "enroll") return Response.json(inviteTotp)
+      return Response.json({ step: "sign_in" })
+    })
+    if (rejectedAction === "enroll")
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Use password and authenticator app",
+        })
+      )
+    else fireEvent.submit(await fillAuthenticatorSetup())
+    await screen.findByText(message)
+    assert.equal(replaceRoute.mock.callCount(), 0)
+  })
+}
+
+for (const status of [200, 409]) {
+  test(`an existing account signs in with the invited address (status=${status})`, async (t) => {
+    installAuthenticator(t, "assertion")
+    const bodies = invitePage(t, (action) => {
+      if (action === "validate")
+        return Response.json({ ...inviteDetails, account: "existing" })
+      if (action === "signin") return Response.json(challenge)
+      return Response.json({ result: "authenticated" }, { status })
+    })
+    const form = await screen.findByRole("form", { name: "Admin signin" })
+    const email = screen.getByLabelText("Work email") as HTMLInputElement
+    assert.equal(email.value, inviteDetails.email)
+    assert.equal(email.readOnly, true)
+    assert.equal(screen.queryByText("Set up a passkey"), null)
+    fireEvent.submit(form)
+    if (status === 200)
+      await waitFor(() =>
+        assert.deepEqual(replaceRoute.mock.calls[0]?.arguments, ["/"])
+      )
+    else await screen.findByRole("heading", { name: "Invitation unavailable" })
+    assert.deepEqual(bodies[1]?.signin, {
+      email: inviteDetails.email,
+      method: "passkey",
+    })
+  })
+}

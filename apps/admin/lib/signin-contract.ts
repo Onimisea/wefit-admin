@@ -34,6 +34,10 @@ const encodedField = z
   .max(32768)
   .regex(/^[A-Za-z0-9_-]+$/)
 export const flowHandle = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+export const signinCode = z
+  .string()
+  .regex(/^[0-9]{6}$/, "Enter the 6-digit code from your authenticator app.")
+export const totpChallenge = z.object({ flow_id: flowHandle })
 
 export const passkeyChallenge = z.object({
   flow_id: flowHandle,
@@ -69,17 +73,57 @@ export const passkeyAssertion = z.object({
   }),
 })
 
-export const passkeyCompletion = z.strictObject({
-  step: z.literal("passkey"),
-  flow_id: flowHandle,
-  credential: passkeyAssertion,
+export const signinCompletion = z.discriminatedUnion("step", [
+  z.strictObject({
+    step: z.literal("passkey"),
+    flow_id: flowHandle,
+    credential: passkeyAssertion,
+  }),
+  z.strictObject({
+    step: z.literal("totp"),
+    flow_id: flowHandle,
+    code: signinCode,
+  }),
+])
+
+export type SigninCompletion = z.infer<typeof signinCompletion>
+export const authenticatedSignin = z.object({
+  result: z.literal("authenticated"),
 })
 
 export const signinResult = z.discriminatedUnion("result", [
   passkeyChallenge.extend({ result: z.literal("passkey_ready") }),
+  totpChallenge.extend({ result: z.literal("code_required") }),
   z.strictObject({
-    result: z.enum(["setup_passkey", "code_required", "setup_totp"]),
+    result: z.enum(["setup_passkey", "setup_totp"]),
   }),
 ])
 
 export type SigninResult = z.infer<typeof signinResult>
+
+const backendStep = z.object({
+  step: z.enum(["assert_passkey", "setup_passkey", "totp", "setup_totp"]),
+})
+
+// Each method may only answer with its own steps; anything else is treated as unavailable.
+const resultByMethod: Record<
+  SigninRequest["method"],
+  Partial<Record<string, SigninResult["result"]>>
+> = {
+  passkey: { assert_passkey: "passkey_ready", setup_passkey: "setup_passkey" },
+  password_totp: { totp: "code_required", setup_totp: "setup_totp" },
+}
+
+export function decodeSigninStart(
+  value: unknown,
+  method: SigninRequest["method"]
+): SigninResult {
+  const { step } = backendStep.parse(value)
+  const result = resultByMethod[method][step]
+  if (result === "passkey_ready")
+    return { result, ...passkeyChallenge.parse(value) }
+  if (result === "code_required")
+    return { result, ...totpChallenge.parse(value) }
+  if (result) return { result }
+  throw new TypeError("Unexpected Core signin step")
+}

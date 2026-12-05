@@ -1,8 +1,10 @@
 import { toast } from "react-toastify"
 
 import {
+  authenticatedSignin,
   passkeyAssertion,
   signinResult,
+  type SigninCompletion,
   type SigninRequest,
   type SigninResult,
 } from "./signin-contract"
@@ -31,7 +33,7 @@ const outcomes: Record<
   },
 }
 
-class SigninResponseError extends Error {
+export class SigninResponseError extends Error {
   constructor(
     public status: number,
     public retryAfter: number
@@ -41,7 +43,7 @@ class SigninResponseError extends Error {
 }
 
 /** Asks the server whether the chosen sign-in method is set up for this account. */
-async function postSignin(
+export async function postSignin(
   path: string,
   body: unknown,
   credentials: RequestCredentials
@@ -52,7 +54,9 @@ async function postSignin(
     credentials,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(
+      path === "/api/signin/invitation" ? 26_000 : 12_000
+    ),
     body: JSON.stringify(body),
   })
   if (!response.ok)
@@ -67,11 +71,22 @@ export async function startSignin(body: SigninRequest) {
   return signinResult.parse(await postSignin("/api/signin", body, "omit"))
 }
 
+async function completeSignin(body: SigninCompletion) {
+  authenticatedSignin.parse(
+    await postSignin("/api/signin/complete", body, "same-origin")
+  )
+}
+
+export function finishTotpSignin(flowId: string, code: string) {
+  return completeSignin({ step: "totp", flow_id: flowId, code })
+}
+
 class PasskeySigninError extends Error {}
 
-export async function finishPasskeySignin(
-  challenge: Extract<SigninResult, { result: "passkey_ready" }>,
-  onVerifying: () => void
+type CompleteSignin = (body: SigninCompletion) => Promise<void>
+
+export async function getPasskeyAssertion(
+  challenge: Extract<SigninResult, { result: "passkey_ready" }>
 ) {
   if (
     typeof globalThis.PublicKeyCredential?.parseRequestOptionsFromJSON !==
@@ -90,33 +105,34 @@ export async function finishPasskeySignin(
       "No passkey was selected. Try again or use password + authenticator code."
     )
 
-  const assertion = passkeyAssertion.parse(credential.toJSON())
+  return passkeyAssertion.parse(credential.toJSON())
+}
+
+export async function finishPasskeySignin(
+  challenge: Extract<SigninResult, { result: "passkey_ready" }>,
+  onVerifying: () => void,
+  complete: CompleteSignin = completeSignin
+) {
+  const assertion = await getPasskeyAssertion(challenge)
   onVerifying()
   try {
-    const result = await postSignin(
-      "/api/signin/complete",
-      {
-        step: "passkey",
-        flow_id: challenge.flow_id,
-        credential: assertion,
-      },
-      "same-origin"
-    )
-    if (
-      !result ||
-      typeof result !== "object" ||
-      !("result" in result) ||
-      result.result !== "authenticated"
-    )
-      throw new PasskeySigninError(unavailable)
+    await complete({
+      step: "passkey",
+      flow_id: challenge.flow_id,
+      credential: assertion,
+    })
   } catch (error) {
-    if (error instanceof SigninResponseError && error.status === 403)
-      throw new PasskeySigninError("This account has no staff access.")
-    if (error instanceof SigninResponseError && error.status === 401)
-      throw new PasskeySigninError(
+    if (
+      error instanceof SigninResponseError &&
+      [404, 409].includes(error.status)
+    )
+      throw error
+    throw new PasskeySigninError(
+      completionErrorMessage(
+        error,
         "We couldn’t verify your passkey. Try again or use password + authenticator code."
       )
-    throw error
+    )
   }
 }
 
@@ -127,19 +143,27 @@ export function passkeySigninErrorMessage(error: unknown) {
   return signinErrorMessage(error)
 }
 
+export function totpSigninErrorMessage(error: unknown) {
+  return completionErrorMessage(
+    error,
+    "The authenticator code was incorrect or the signin expired. Enter your password to try again."
+  )
+}
+
+function completionErrorMessage(error: unknown, rejectedMessage: string) {
+  if (error instanceof SigninResponseError) {
+    if (error.status === 403) return "This account has no staff access."
+    if (error.status === 401) return rejectedMessage
+  }
+  return signinErrorMessage(error)
+}
+
 export function notifySigninResult(
   result: Exclude<SigninResult["result"], "passkey_ready">
 ) {
   const { message, confirmed } = outcomes[result]
   if (confirmed) toast.success(message, { role: "status" })
   else toast.warning(message)
-}
-
-// The API can't issue a dashboard session yet, so the code step stops here.
-export function notifyCodeStepUnavailable() {
-  toast.warning(
-    "Finishing sign-in with your authenticator code isn’t available in the dashboard yet."
-  )
 }
 
 export function signinErrorMessage(error: unknown) {

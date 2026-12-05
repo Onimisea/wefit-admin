@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+const totpChallenge = { result: "code_required", flow_id: "T".repeat(43) }
+
 test("the signin page renders the reference content and keeps its assets public", async ({
   page,
   request,
@@ -245,7 +247,7 @@ test("password controls remain reachable on a small landscape screen", async ({
   page,
 }) => {
   await page.route("/api/signin", (route) =>
-    route.fulfill({ json: { result: "code_required" } })
+    route.fulfill({ json: totpChallenge })
   )
   await page.setViewportSize({ width: 568, height: 320 })
   await page.goto("/signin")
@@ -300,7 +302,7 @@ test("password and authenticator fields match the email field at each layout tra
   page,
 }) => {
   await page.route("/api/signin", (route) =>
-    route.fulfill({ json: { result: "code_required" } })
+    route.fulfill({ json: totpChallenge })
   )
   await page.goto("/signin")
   await page.getByLabel("Work email").fill("staff@wefitwow.com")
@@ -346,7 +348,7 @@ test("password and authenticator fields match the email field at each layout tra
 
 test("every field error is left-aligned with its field", async ({ page }) => {
   await page.route("/api/signin", (route) =>
-    route.fulfill({ json: { result: "code_required" } })
+    route.fulfill({ json: totpChallenge })
   )
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/signin")
@@ -386,13 +388,17 @@ test("every field error is left-aligned with its field", async ({ page }) => {
   )
 })
 
-test("the code step opens only after the password is accepted", async ({
+test("the code step submits the accepted password’s challenge and handles a rejected code", async ({
   page,
 }) => {
   const bodies: unknown[] = []
   await page.route("/api/signin", (route) => {
     bodies.push(route.request().postDataJSON())
-    return route.fulfill({ json: { result: "code_required" } })
+    return route.fulfill({ json: totpChallenge })
+  })
+  await page.route("/api/signin/complete", (route) => {
+    bodies.push(route.request().postDataJSON())
+    return route.fulfill({ status: 401, json: { error: "rejected" } })
   })
   await page.goto("/signin")
   await page.getByLabel("Work email").fill("staff@wefitwow.com")
@@ -408,19 +414,22 @@ test("the code step opens only after the password is accepted", async ({
     )
   ).toBeVisible()
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0)
-  await page.getByLabel("Authenticator code").fill("123456")
+  await page.getByLabel("Authenticator code").fill("012345")
   await page.getByRole("button", { name: "Sign in" }).click()
   await expect(
     page.getByText(
-      "Finishing sign-in with your authenticator code isn’t available in the dashboard yet."
+      "The authenticator code was incorrect or the signin expired. Enter your password to try again."
     )
   ).toBeVisible()
+  await expect(page).toHaveURL(/\/signin$/)
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("")
   expect(bodies).toEqual([
     {
       email: "staff@wefitwow.com",
       method: "password_totp",
       password: "Str0ng!Password",
     },
+    { step: "totp", flow_id: totpChallenge.flow_id, code: "012345" },
   ])
 })
 

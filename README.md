@@ -24,7 +24,7 @@ Set `BACKEND_BASE_URL` to an origin with no path in `apps/home/.env.local` for `
 
 For any future static export, host browser-facing write routes in the platform gateway or use a public API with explicit allowed origins. The current Home app runs on a Worker and supports Route Handlers.
 
-### Admin passkey signin
+### Admin signin
 
 The Admin Worker uses the server-only `WEFIT_DASHBOARD_KEY` secret for web
 signin. Core must accept `client: "web"` on the signin start and completion
@@ -33,8 +33,35 @@ routes, return an opaque web session at completion, and expose
 dashboard key. This check returns `{"staff": true}` for a current staff session,
 `{"staff": false}` or `403` for restricted access, and `401` for an invalid
 session. Admin checks staff access before setting its session cookie and on
-every protected request. The Core checkout currently exposes native-token
-signin only.
+every protected request.
+
+For Admin Worker preview, set `WEFIT_DASHBOARD_KEY` in
+`apps/admin/.dev.vars.preview` and set `WEFIT_PREVIEW_BACKEND_BASE_URL` at build
+time. Configure the dashboard key in the Worker’s runtime secrets for staging
+and production.
+
+#### Staff invitation onboarding
+
+Invitation links open `/signin#token=…`. The browser keeps the token in memory
+and calls the same-origin `POST /api/signin/invitation` route. The Admin Worker
+applies a request limit before forwarding to Core. An existing invitee proves
+their signin method with the invited email locked. A new invitee chooses a
+method before Core provisions their account.
+
+The Admin integration uses the following Core contract, which still needs
+implementation and staging verification.
+
+| Core endpoint | Invitation-specific fields |
+| --- | --- |
+| `POST /v1/staff/invites/onboarding` | Receives `{token}`. Returns `{account: "new" \| "existing", email, role, continuation}`. |
+| `POST /v1/auth/mfa/enrollments` | Receives `{source: "invite", continuation, method}`. Returns the existing passkey creation or TOTP provisioning response. |
+| `POST /v1/auth/mfa/enrollments/complete` | Receives the normal enrollment answer and `invitation_continuation`. Returns `{step: "sign_in"}`. |
+| `POST /v1/auth/signin` and `/v1/auth/signin/complete` | Receive the normal signin data, `client: "web"`, and `invitation_continuation`. Completion returns a web session with its `csrf_token`. |
+| `POST /v1/staff/invites/accept` | Receives `{token}` with the dashboard key, `Authorization: WebSession <handle>`, and `X-CSRF-Token`. A successful grant returns a JSON object. |
+
+Core must bind the continuation to the live invitation and the invited
+account at each step. Admin checks fresh staff access after acceptance and
+sets the browser session cookie only after that check passes.
 
 ### Waitlist signup
 

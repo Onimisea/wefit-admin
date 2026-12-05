@@ -3,7 +3,7 @@ import { PageFrame } from "@workspace/ui/components/page-frame"
 import type { Metadata } from "next"
 import Image from "next/image"
 
-import { SigninForm, SigninIntro } from "./signin-form"
+import { SigninEntry } from "./signin-entry"
 
 export const metadata: Metadata = {
   title: "Signin | WeFit Admin",
@@ -34,8 +34,7 @@ export default function SigninPage() {
         className="signin-split:col-start-1 signin-split:row-start-1 signin-split:grid-rows-1 signin-split:justify-items-start signin-split:py-[calc(var(--signin-logo-width)*267/450+2rem)] grid min-w-0 grid-cols-1 grid-rows-[1fr_auto] items-center justify-items-center gap-5 px-(--signin-gutter) pt-5 md:gap-7"
       >
         <Card className="signin-split:w-[47%] relative z-10 w-full gap-0 rounded-none bg-transparent p-0 text-inherit ring-0">
-          <SigninIntro />
-          <SigninForm />
+          <SigninEntry />
         </Card>
         <Image
           src="/signin/portrait.webp"
