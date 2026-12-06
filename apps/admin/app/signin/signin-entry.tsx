@@ -25,6 +25,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { useEffect, useId, useState } from "react"
 import { Form, Heading, Text } from "react-aria-components"
 import { useForm } from "react-hook-form"
+import { toast } from "react-toastify"
 import { z } from "zod"
 
 import {
@@ -46,6 +47,7 @@ import {
 import {
   finishPasskeySignin,
   passkeySigninErrorMessage,
+  signinProgress,
 } from "@/lib/signin-client"
 import {
   flowHandle,
@@ -59,7 +61,7 @@ type Invite = { token: string; details: InvitationDetails }
 type Entry =
   | { step: "signin" | "unavailable" }
   | { step: "loading"; token: string }
-  | { step: "retry"; token: string; error: string }
+  | { step: "retry"; token: string }
   | { step: "invite"; invite: Invite }
 
 export function SigninEntry() {
@@ -92,12 +94,12 @@ export function SigninEntry() {
         if (!cancelled) setEntry({ step: "invite", invite: { token, details } })
       },
       (error) => {
-        if (!cancelled)
-          setEntry(
-            invitationUnavailable(error)
-              ? { step: "unavailable" }
-              : { step: "retry", token, error: invitationSetupError(error) }
-          )
+        if (cancelled) return
+        if (invitationUnavailable(error)) setEntry({ step: "unavailable" })
+        else {
+          toast.error(invitationSetupError(error))
+          setEntry({ step: "retry", token })
+        }
       }
     )
     return () => {
@@ -135,7 +137,6 @@ export function SigninEntry() {
         <Heading level={1} className="text-3xl font-bold">
           Set up your sign-in
         </Heading>
-        <FieldDescription role="alert">{entry.error}</FieldDescription>
         <PillFormTextAction
           className="w-fit px-0"
           onPress={() => setEntry({ step: "loading", token: entry.token })}
@@ -167,7 +168,6 @@ type TotpEnrollment = Extract<
 type InviteSignin = {
   method?: EnrollmentMethod
   totpFlowId?: string
-  feedback?: string
 }
 
 function InvitationSetup({
@@ -180,8 +180,7 @@ function InvitationSetup({
   const router = useRouter()
   const emailId = useId()
   const { email, role, continuation, account } = invite.details
-  const [status, setStatus] = useState("")
-  const [feedback, setFeedback] = useState("")
+  const [busy, setBusy] = useState(false)
   const [totp, setTotp] = useState<TotpEnrollment | null>(null)
   const [signin, setSignin] = useState<InviteSignin | null>(
     account === "existing" ? {} : null
@@ -192,28 +191,34 @@ function InvitationSetup({
   }
 
   async function enroll(method: EnrollmentMethod) {
-    setStatus("Preparing setup…")
-    setFeedback("")
+    const progress = signinProgress()
+    progress.show("Preparing setup…")
+    setBusy(true)
     try {
       const prompt = await startInviteEnrollment(continuation, method)
       if (prompt.step === "provision_totp") {
         setTotp(prompt)
         return
       }
-      setStatus("Confirm passkey setup on your device.")
+      progress.show("Confirm passkey setup on your device.")
       const answer = await createInvitePasskey(prompt)
       await completeInviteEnrollment(continuation, answer)
-      await firstSignin("passkey")
+      await firstSignin("passkey", progress.show)
     } catch (error) {
       if (invitationUnavailable(error)) onUnavailable()
-      else setFeedback(invitationSetupError(error))
+      else toast.error(invitationSetupError(error))
     } finally {
-      setStatus("")
+      progress.dismiss()
+      setBusy(false)
     }
   }
 
-  async function firstSignin(method: EnrollmentMethod, password = "") {
-    setStatus("Preparing your first signin…")
+  async function firstSignin(
+    method: EnrollmentMethod,
+    showProgress: (message: string) => void,
+    password = ""
+  ) {
+    showProgress("Preparing your first signin…")
     setTotp(null)
     try {
       const result = await startInviteSignin(
@@ -223,29 +228,27 @@ function InvitationSetup({
       if (result.result === "code_required") {
         setSignin({ method, totpFlowId: result.flow_id })
       } else if (result.result === "passkey_ready") {
-        setStatus("Confirm with your passkey.")
+        showProgress("Confirm with your passkey.")
         await finishPasskeySignin(
           result,
-          () => setStatus("Finishing setup…"),
+          () => showProgress("Finishing setup…"),
           complete
         )
         router.replace("/")
       } else {
-        setSignin({
-          method,
-          feedback: "Choose your enrolled signin method to finish setup.",
-        })
+        toast.warning("Choose your enrolled signin method to finish setup.")
+        setSignin({ method })
       }
     } catch (error) {
       if (invitationUnavailable(error)) onUnavailable()
-      else
-        setSignin({
-          method,
-          feedback:
-            method === "passkey"
-              ? passkeySigninErrorMessage(error)
-              : invitationSetupError(error),
-        })
+      else {
+        toast.error(
+          method === "passkey"
+            ? passkeySigninErrorMessage(error)
+            : invitationSetupError(error)
+        )
+        setSignin({ method })
+      }
     }
   }
 
@@ -254,8 +257,9 @@ function InvitationSetup({
     code: string,
     flowId: string
   ) {
-    setStatus("Verifying authenticator setup…")
-    setFeedback("")
+    const progress = signinProgress()
+    progress.show("Verifying authenticator setup…")
+    setBusy(true)
     try {
       await completeInviteEnrollment(continuation, {
         method: "password_totp",
@@ -263,15 +267,16 @@ function InvitationSetup({
         password,
         code,
       })
-      await firstSignin("password_totp", password)
+      await firstSignin("password_totp", progress.show, password)
     } catch (error) {
       if (invitationUnavailable(error)) onUnavailable()
       else {
-        setFeedback(invitationSetupError(error))
+        toast.error(invitationSetupError(error))
         setTotp(null)
       }
     } finally {
-      setStatus("")
+      progress.dismiss()
+      setBusy(false)
     }
   }
 
@@ -311,19 +316,13 @@ function InvitationSetup({
           </FieldContent>
         </Field>
       )}
-      {status && <FieldDescription role="status">{status}</FieldDescription>}
-      {feedback && (
-        <FieldDescription role="alert" className="text-destructive">
-          {feedback}
-        </FieldDescription>
-      )}
       {totp && !signin && (
         <AuthenticatorEnrollment
           prompt={totp}
           onFinish={finishTotpEnrollment}
         />
       )}
-      {!signin && !totp && !status && (
+      {!signin && !totp && !busy && (
         <Form
           className={cn("grid gap-3", signinFieldWidth)}
           onSubmit={(event) => {

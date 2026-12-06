@@ -31,7 +31,7 @@ test("the signin page renders the reference content and keeps its assets public"
   }
 })
 
-test("signin validates email and reports unavailable authentication locally", async ({
+test("signin shows field validation inline and service errors in the shared toast", async ({
   page,
 }) => {
   await page.route("/api/signin", (route) =>
@@ -46,9 +46,12 @@ test("signin validates email and reports unavailable authentication locally", as
 
   await page.getByLabel("Work email").fill("staff@example.org")
   await passkey.click()
+  const message = "Admin signin is currently unavailable."
+  const notifications = page.getByRole("region", { name: "Notifications" })
   await expect(
-    page.getByText("Admin signin is currently unavailable.")
+    notifications.getByRole("alert").getByText(message)
   ).toBeVisible()
+  await expect(page.getByRole("form").getByText(message)).toHaveCount(0)
   await expect(page).toHaveURL(/\/signin$/)
 })
 
@@ -392,13 +395,18 @@ test("the code step submits the accepted password’s challenge and handles a re
   page,
 }) => {
   const bodies: unknown[] = []
+  let releaseVerification!: () => void
+  const verification = new Promise<void>((resolve) => {
+    releaseVerification = resolve
+  })
   await page.route("/api/signin", (route) => {
     bodies.push(route.request().postDataJSON())
     return route.fulfill({ json: totpChallenge })
   })
-  await page.route("/api/signin/complete", (route) => {
+  await page.route("/api/signin/complete", async (route) => {
     bodies.push(route.request().postDataJSON())
-    return route.fulfill({ status: 401, json: { error: "rejected" } })
+    await verification
+    return route.fulfill({ status: 401, json: { error: "incorrect_code" } })
   })
   await page.goto("/signin")
   await page.getByLabel("Work email").fill("staff@wefitwow.com")
@@ -416,11 +424,22 @@ test("the code step submits the accepted password’s challenge and handles a re
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0)
   await page.getByLabel("Authenticator code").fill("012345")
   await page.getByRole("button", { name: "Sign in" }).click()
-  await expect(
-    page.getByText(
-      "The authenticator code was incorrect or the signin expired. Enter your password to try again."
-    )
-  ).toBeVisible()
+  const notifications = page.getByRole("region", { name: "Notifications" })
+  const progress = "Verifying authenticator code…"
+  const form = page.getByRole("form", { name: "Admin signin" })
+  try {
+    await expect(
+      notifications.getByRole("status").getByText(progress)
+    ).toBeVisible()
+    await expect(form.getByText(progress)).toHaveCount(0)
+  } finally {
+    releaseVerification()
+  }
+  const error =
+    "That authenticator code is incorrect or has expired. Enter your password to try again."
+  await expect(notifications.getByRole("alert").getByText(error)).toBeVisible()
+  await expect(notifications.getByText(progress)).toHaveCount(0)
+  await expect(form.getByText(error)).toHaveCount(0)
   await expect(page).toHaveURL(/\/signin$/)
   await expect(page.getByLabel("Password", { exact: true })).toHaveValue("")
   expect(bodies).toEqual([

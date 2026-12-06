@@ -20,7 +20,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Code and project structure
 
 - Prefer the simplest implementation that meets the requirement. Never over-engineer a problem that has a simpler solution.
-- Use the minimum Tailwind CSS and other styling required to achieve the design. Keep class lists focused and remove redundant styles.
+- Never write standard CSS. Use Tailwind CSS utility classes for all styling, including arbitrary values and variants when needed. Do not add handcrafted CSS rules or inline styles. Keep class lists focused and remove redundant styles.
 - Write clean, readable, reusable code. Organize the project into independent domains, features, or use cases, with related code kept together.
 - Keep components independent. Each component owns its styles and behavior and composes with other components through explicit interfaces.
 

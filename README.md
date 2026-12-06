@@ -159,3 +159,40 @@ import { Button } from "@workspace/ui/components/button";
 Import `@workspace/ui/globals.css` in the app's root layout to load the self-hosted fonts with the shared styles. Use `font-sans` for Andika (400 and 700) and `font-heading font-bold` for Fraunces (700).
 
 Apps with their own styles can import `@workspace/ui/fonts.css` and use `"Andika", Arial, sans-serif` and `"Fraunces", Georgia, serif` in CSS.
+
+### Overview API
+
+The Overview Server Component reads `GET /v1/overview` directly from Core
+using the Admin web session. Both `waitlist_period` and `members_period` are
+independent query parameters and default to `daily`. Core still needs to
+implement this endpoint.
+
+The toolbar and Profile read the signed-in staff member’s email and role from
+`GET /v1/auth/web-session?include_viewer=true`. The toolbar can render when
+Overview metrics are unavailable.
+
+| Response field | Contents |
+| --- | --- |
+| `generated_at`, `timezone` | Snapshot time in UTC and reporting timezone `Africa/Lagos`. |
+| `viewer` | Staff display `name` and `role`. |
+| `notifications` | Optional `unread_count` and up to five `recent` entries with `id`, `title`, `created_at`, and `read`. |
+| `waitlist` | `daily_joins`, `total`, and the selected-period `trend`. Optional `recent` contains up to five entries with `id`, `full_name`, and the E.164 `whatsapp_number`. Core also returns `whatsapp_masked` for older clients. |
+| `members` | `daily_signups`, `total_signups`, `daily_subscriptions`, `subscribed_members`, and the selected-period `trend`. Optional `recent` contains up to five entries with `id`, `email`, and `joined_at`. |
+
+Each metric contains `value` and `change_pct`. Use a null percentage when the
+comparison baseline is zero or unavailable. Compare daily counts with the
+equivalent elapsed period of the previous WAT day, and totals with the last
+completed day’s snapshot. Count distinct members when reporting currently
+subscribed members. Return null subscription metrics while the billing
+source is unavailable. Trend points are ordered by bucket start and contain
+`start` as a WAT calendar date and `count`. Include zero-count buckets. The
+proposed default windows are seven calendar days, eight Monday-start weeks,
+twelve months, and five calendar years respectively, including the current
+bucket in each window.
+
+Core returns only sections the caller can read. Omit personal rows unless
+the caller has `waitlist.read` or `members.read` respectively. An empty
+`recent` list means the caller can read it and there are currently no rows.
+Recent waitlist entries also require a recent sign-in and an audited read.
+Keep the response private and uncached, and order both signup lists newest
+first.

@@ -5,17 +5,19 @@ export function PageFrame({
   header,
   children,
   className,
+  mainTabIndex = -1,
 }: {
   header?: ReactNode
   children: ReactNode
   className?: string
+  mainTabIndex?: -1 | 0
 }) {
   return (
     <div className="max-w-wefit-page mx-auto min-h-screen" id="top">
       {header}
       <main
         id="main-content"
-        tabIndex={-1}
+        tabIndex={mainTabIndex}
         className={cn("focus-visible:wefit-focus", className)}
       >
         {children}

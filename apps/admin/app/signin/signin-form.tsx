@@ -33,6 +33,7 @@ import {
   notifySigninResult,
   passkeySigninErrorMessage,
   signinErrorMessage,
+  signinProgress,
   startSignin,
   totpSigninErrorMessage,
 } from "@/lib/signin-client"
@@ -85,7 +86,6 @@ type InvitationSignin = {
   email: string
   method?: SigninRequest["method"]
   totpFlowId?: string
-  feedback?: string
   start: (request: SigninRequest) => Promise<SigninResult>
   complete: (answer: SigninCompletion) => Promise<void>
   onUnavailable: () => void
@@ -100,8 +100,6 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
     invitation?.method === "password_totp"
   )
   const [passwordVisible, setPasswordVisible] = useState(false)
-  const [status, setStatus] = useState("")
-  const [feedback, setFeedback] = useState(invitation?.feedback ?? "")
   const [totpFlowId, setTotpFlowId] = useState<string | null>(
     invitation?.totpFlowId ?? null
   )
@@ -138,11 +136,11 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
       validationBehavior="aria"
       className="mt-6 grid grid-cols-1 gap-3"
       onSubmit={handleSubmit(async ({ email, password, code }) => {
-        setFeedback("")
-        if (!usesPassword) setStatus("Preparing passkey…")
+        const progress = signinProgress()
+        if (!usesPassword) progress.show("Preparing passkey…")
         try {
           if (totpFlowId !== null) {
-            setStatus(
+            progress.show(
               invitation ? "Finishing setup…" : "Verifying authenticator code…"
             )
             if (invitation)
@@ -161,11 +159,11 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
               : { email, method: "passkey" }
           )
           if (result.result === "passkey_ready") {
-            setStatus("Confirm with your passkey.")
+            progress.show("Confirm with your passkey.")
             await finishPasskeySignin(
               result,
               () =>
-                setStatus(
+                progress.show(
                   invitation ? "Finishing setup…" : "Verifying passkey…"
                 ),
               invitation?.complete
@@ -184,11 +182,11 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
             invitation.onUnavailable()
           } else if (needsCode) {
             resetTotpChallenge()
-            setFeedback(totpSigninErrorMessage(error))
+            toast.error(totpSigninErrorMessage(error))
           } else if (usesPassword) toast.error(signinErrorMessage(error))
-          else setFeedback(passkeySigninErrorMessage(error))
+          else toast.error(passkeySigninErrorMessage(error))
         } finally {
-          setStatus("")
+          progress.dismiss()
         }
       })}
     >
@@ -206,12 +204,7 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
           )}
         >
           <Input
-            {...register("email", {
-              onChange: () => {
-                resetTotpChallenge()
-                setFeedback("")
-              },
-            })}
+            {...register("email", { onChange: resetTotpChallenge })}
             id={emailId}
             type="email"
             autoComplete="username"
@@ -237,16 +230,6 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
           className="text-left"
         />
       </Field>
-      {status && (
-        <FieldDescription role="status" className="text-left">
-          {status}
-        </FieldDescription>
-      )}
-      {feedback && (
-        <FieldDescription role="alert" className="text-destructive">
-          {feedback}
-        </FieldDescription>
-      )}
       <FieldGroup
         id={passwordFieldsId}
         hidden={!usesPassword}
@@ -348,7 +331,6 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
           setUsesPassword(!usesPassword)
           setPasswordVisible(false)
           resetTotpChallenge()
-          setFeedback("")
         }}
       >
         {usesPassword

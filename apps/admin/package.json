@@ -13,16 +13,18 @@
     "deploy:staging": "vite build --mode staging && cf deploy --prebuilt --mode staging",
     "deploy:production": "vite build --mode production && cf deploy --prebuilt --mode production",
     "test": "npm run test:coverage && playwright test",
-    "test:coverage": "tsx --tsconfig tests/tsconfig.json --test --experimental-test-module-mocks --experimental-test-coverage --test-coverage-include=proxy.ts --test-coverage-include=worker.ts --test-coverage-include=app/page.tsx --test-coverage-include='app/signin/*.tsx' --test-coverage-include='lib/server/*.ts' --test-coverage-include='lib/signin-*.ts' --test-coverage-include='lib/invitation-*.ts' --test-coverage-include='app/api/**/route.ts' --test-coverage-include=../../packages/ui/src/components/page-frame.tsx --test-coverage-lines=100 --test-coverage-branches=100 tests/admin-page.test.tsx tests/auth-guard.test.ts tests/signin.test.tsx tests/signin-route.test.ts tests/invitation-route.test.ts tests/worker.test.ts"
+    "test:coverage": "tsx --tsconfig tests/tsconfig.json --test --experimental-test-module-mocks --experimental-test-coverage --test-coverage-include=proxy.ts --test-coverage-include=worker.ts --test-coverage-include='app/{page,profile/page,waitlists/page}.tsx' --test-coverage-include='components/{overview,waitlists}/*.{ts,tsx}' --test-coverage-include='app/signin/*.tsx' --test-coverage-include='lib/server/*.ts' --test-coverage-include='lib/{overview-contract,waitlist-contract}.ts' --test-coverage-include='lib/signin-*.ts' --test-coverage-include='lib/invitation-*.ts' --test-coverage-include='app/api/**/route.ts' --test-coverage-include='../../packages/ui/src/components/{avatar,chart,dropdown-menu,table,popover,page-frame,sheet}.tsx' --test-coverage-include=../../packages/ui/src/hooks/use-media-preference.ts --test-coverage-lines=100 --test-coverage-branches=100 tests/admin-page.test.tsx tests/waitlists.test.ts tests/waitlist-controls.test.tsx tests/overview-controls.test.tsx tests/auth-guard.test.ts tests/signin.test.tsx tests/signin-route.test.ts tests/invitation-route.test.ts tests/worker.test.ts"
   },
   "dependencies": {
+    "@visx/gradient": "^4.0.0",
     "@workspace/api": "*",
     "@workspace/ui": "*",
     "next": "16.4.6",
     "qrcode.react": "^4.2.0",
     "react": "19.3.1",
     "react-aria-components": "^1.22.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "recharts": "^3.8.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.8",

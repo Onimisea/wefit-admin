@@ -1,0 +1,53 @@
+import {
+  NavigationMenu,
+  NavigationMenuItem,
+  NavigationMenuList,
+} from "@workspace/ui/components/navigation-menu"
+import { cn } from "@workspace/ui/lib/utils"
+import { ClipboardList, House, ShieldUser, Users } from "lucide-react"
+import Link from "next/link"
+
+import { OverviewSidebarLabel } from "./overview-sidebar-label"
+
+const navigationItems = [
+  { href: "/", label: "Overview", icon: House },
+  { href: "/waitlists", label: "Waitlist", icon: ClipboardList },
+  { href: "/users", label: "Users", icon: Users },
+  { href: "/admins", label: "Admins", icon: ShieldUser },
+] as const
+
+const navLinkClassName =
+  "focus-visible:wefit-focus flex min-h-[3.4rem] items-center gap-[1.45rem] overflow-hidden rounded-[0.8rem] border border-transparent py-2 pl-[clamp(0.625rem,calc((100cqw-4rem)/3),1.35rem)] text-[0.95rem] font-bold hover:bg-[#82d6a421] xl:text-[1.125rem] [&_svg]:size-7 [&_svg]:shrink-0"
+
+export function OverviewNavigation({
+  activeHref,
+}: {
+  activeHref?: "/" | "/waitlists"
+}) {
+  return (
+    <NavigationMenu aria-label="Admin navigation" orientation="vertical">
+      <NavigationMenuList className="flex-col items-stretch gap-1">
+        {navigationItems.map(({ href, label, icon: Icon }) => {
+          const active = href === activeHref
+          return (
+            <NavigationMenuItem key={href}>
+              <Link
+                href={href}
+                prefetch={href === "/" ? undefined : false}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  navLinkClassName,
+                  active &&
+                    "border-[#a8f47766] bg-[linear-gradient(105deg,#9cde5966,#1b8d5c38_56%,#0a4e3526)] [&_svg]:text-wefit-lime"
+                )}
+              >
+                <Icon aria-hidden="true" />
+                <OverviewSidebarLabel>{label}</OverviewSidebarLabel>
+              </Link>
+            </NavigationMenuItem>
+          )
+        })}
+      </NavigationMenuList>
+    </NavigationMenu>
+  )
+}
