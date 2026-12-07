@@ -1,14 +1,10 @@
-import { Separator } from "@workspace/ui/components/separator"
+import { PulseDivider } from "@workspace/ui/components/pulse-divider"
 
 export function HomeSectionDivider() {
   return (
-    <div
-      aria-hidden="true"
-      className="home-section-divider"
+    <PulseDivider
+      className="bg-home-divider"
       data-slot="home-section-divider"
-    >
-      <div className="home-section-divider-glow" />
-      <Separator className="home-section-divider-wave" />
-    </div>
+    />
   )
 }

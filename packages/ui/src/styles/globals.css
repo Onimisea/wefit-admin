@@ -9,128 +9,162 @@
 @source "../**/*.{ts,tsx}";
 
 @theme static {
-    --color-wefit-ink: #0d1613;
-    --color-wefit-forest: #103b2f;
-    --color-wefit-white: #ffffff;
-    --color-wefit-lime: #c8f229;
-    --color-wefit-coral: #ff6b4a;
-    --color-wefit-sand: #f5f1e8;
+  --color-wefit-ink: #0d1613;
+  --color-wefit-forest: #103b2f;
+  --color-wefit-white: #ffffff;
+  --color-wefit-lime: #c8f229;
+  --color-wefit-coral: #ff6b4a;
+  --color-wefit-sand: #f5f1e8;
 
-    --color-wefit-positive: #7ee2a8;
-    --color-wefit-positive-surface: #1d3328;
-    --color-wefit-info: #8cb8ff;
-    --color-wefit-info-surface: #1f2d34;
-    --color-wefit-caution: #ffc247;
-    --color-wefit-caution-surface: #2f2e1a;
-    --color-wefit-danger: #ff8da1;
-    --color-wefit-danger-surface: #2f2727;
+  --background-image-wefit-pulse-wave: linear-gradient(
+    90deg,
+    var(--color-wefit-ink) 4%,
+    color-mix(in srgb, var(--color-wefit-lime) 35%, var(--color-wefit-ink)) 27%,
+    var(--color-wefit-lime) 47%,
+    var(--color-wefit-coral) 79% 90%,
+    transparent 100%
+  );
 
-    --color-wefit-text-secondary: color-mix(in srgb, var(--color-wefit-white) 72%, transparent);
-    --color-wefit-border-control: color-mix(in srgb, var(--color-wefit-white) 48%, transparent);
-    --color-wefit-border-subtle: color-mix(in srgb, var(--color-wefit-white) 18%, transparent);
-    --color-wefit-hover: color-mix(in srgb, var(--color-wefit-white) 8%, transparent);
-    --color-wefit-scrim: color-mix(in srgb, var(--color-wefit-ink) 80%, transparent);
-    --color-wefit-primary-hover: color-mix(in srgb, var(--color-wefit-ink) 8%, var(--color-wefit-lime));
-    --color-wefit-primary-pressed: color-mix(in srgb, var(--color-wefit-ink) 14%, var(--color-wefit-lime));
-    --color-wefit-secondary-hover: color-mix(in srgb, var(--color-wefit-ink) 8%, var(--color-wefit-coral));
-    --color-wefit-secondary-pressed: color-mix(in srgb, var(--color-wefit-ink) 14%, var(--color-wefit-coral));
+  --color-wefit-positive: #7ee2a8;
+  --color-wefit-positive-surface: #1d3328;
+  --color-wefit-info: #8cb8ff;
+  --color-wefit-info-surface: #1f2d34;
+  --color-wefit-caution: #ffc247;
+  --color-wefit-caution-surface: #2f2e1a;
+  --color-wefit-danger: #ff8da1;
+  --color-wefit-danger-surface: #2f2727;
+
+  --color-wefit-text-secondary: color-mix(
+    in srgb,
+    var(--color-wefit-white) 72%,
+    transparent
+  );
+  --color-wefit-border-control: color-mix(
+    in srgb,
+    var(--color-wefit-white) 48%,
+    transparent
+  );
+  --color-wefit-border-subtle: color-mix(
+    in srgb,
+    var(--color-wefit-white) 18%,
+    transparent
+  );
+  --color-wefit-hover: color-mix(
+    in srgb,
+    var(--color-wefit-white) 8%,
+    transparent
+  );
+  --color-wefit-scrim: color-mix(
+    in srgb,
+    var(--color-wefit-ink) 80%,
+    transparent
+  );
+  --color-wefit-primary-hover: color-mix(
+    in srgb,
+    var(--color-wefit-ink) 8%,
+    var(--color-wefit-lime)
+  );
+  --color-wefit-primary-pressed: color-mix(
+    in srgb,
+    var(--color-wefit-ink) 14%,
+    var(--color-wefit-lime)
+  );
+  --color-wefit-secondary-hover: color-mix(
+    in srgb,
+    var(--color-wefit-ink) 8%,
+    var(--color-wefit-coral)
+  );
+  --color-wefit-secondary-pressed: color-mix(
+    in srgb,
+    var(--color-wefit-ink) 14%,
+    var(--color-wefit-coral)
+  );
 }
 
 @theme inline {
-    --font-*: initial;
-    --font-sans: "Andika", Arial, sans-serif;
-    --font-heading: "Fraunces", Georgia, serif;
-    --default-mono-font-family: --theme(--font-sans);
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --font-*: initial;
+  --font-sans: "Andika", Arial, sans-serif;
+  --font-heading: "Fraunces", Georgia, serif;
+  --default-mono-font-family: --theme(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-    color-scheme: dark;
-    --background: var(--color-wefit-ink);
-    --foreground: var(--color-wefit-white);
-    --card: var(--color-wefit-forest);
-    --card-foreground: var(--foreground);
-    --popover: var(--color-wefit-forest);
-    --popover-foreground: var(--foreground);
-    --primary: var(--color-wefit-lime);
-    --primary-foreground: var(--color-wefit-ink);
-    --secondary: var(--color-wefit-coral);
-    --secondary-foreground: var(--foreground);
-    --muted: var(--color-wefit-forest);
-    --muted-foreground: var(--color-wefit-text-secondary);
-    --accent: color-mix(in srgb, var(--color-wefit-white) 8%, var(--color-wefit-forest));
-    --accent-foreground: var(--foreground);
-    --destructive: var(--color-wefit-danger);
-    --border: var(--color-wefit-border-subtle);
-    --input: var(--color-wefit-border-control);
-    --ring: var(--foreground);
-    --chart-1: var(--foreground);
-    --chart-2: var(--color-wefit-text-secondary);
-    --chart-3: var(--color-wefit-lime);
-    --chart-4: var(--color-wefit-coral);
-    --chart-5: var(--color-wefit-sand);
-    --radius: 0.625rem;
-    --sidebar: var(--color-wefit-forest);
-    --sidebar-foreground: var(--foreground);
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-accent: var(--accent);
-    --sidebar-accent-foreground: var(--accent-foreground);
-    --sidebar-border: var(--border);
-    --sidebar-ring: var(--ring);
+@theme static {
+  --background: var(--color-wefit-ink);
+  --foreground: var(--color-wefit-white);
+  --card: var(--color-wefit-forest);
+  --card-foreground: var(--foreground);
+  --popover: var(--color-wefit-forest);
+  --popover-foreground: var(--foreground);
+  --primary: var(--color-wefit-lime);
+  --primary-foreground: var(--color-wefit-ink);
+  --secondary: var(--color-wefit-coral);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--color-wefit-forest);
+  --muted-foreground: var(--color-wefit-text-secondary);
+  --accent: color-mix(
+    in srgb,
+    var(--color-wefit-white) 8%,
+    var(--color-wefit-forest)
+  );
+  --accent-foreground: var(--foreground);
+  --destructive: var(--color-wefit-danger);
+  --border: var(--color-wefit-border-subtle);
+  --input: var(--color-wefit-border-control);
+  --ring: var(--foreground);
+  --chart-1: var(--foreground);
+  --chart-2: var(--color-wefit-text-secondary);
+  --chart-3: var(--color-wefit-lime);
+  --chart-4: var(--color-wefit-coral);
+  --chart-5: var(--color-wefit-sand);
+  --radius: 0.625rem;
+  --sidebar: var(--color-wefit-forest);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-    }
-  body {
-    @apply bg-background text-foreground;
-    }
-  button:not(:disabled), [role="button"]:not(:disabled) {
-    cursor: pointer;
-    }
-}
-
-@layer components {
-    .Toastify__toast--error {
-        --toastify-color-dark: #991b1b;
-    }
+@utility wefit-document {
+  @apply scheme-dark [:where(&_button:not(:disabled),&_[role=button]:not(:disabled))]:cursor-pointer [:where(&,&_*)]:border-border [:where(&,&_*)]:outline-ring/50;
 }

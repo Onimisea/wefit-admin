@@ -4,6 +4,12 @@
 @source "../components/";
 
 @theme static {
+  --background-image-home-divider: linear-gradient(
+    var(--color-wefit-ink) 4%,
+    var(--color-wefit-obsidian) 38% 62%,
+    var(--color-wefit-ink) 96%
+  );
+
   --text-shadow-wefit-hero:
     0 1px 4px var(--color-wefit-ink), 0 0 10px var(--color-wefit-ink);
 }
@@ -16,84 +22,4 @@
     var(--color-wefit-lime) 20%,
     black
   );
-}
-
-.home-section-divider {
-  --pulse-width: clamp(3.5rem, 6.5vw, 5.75rem);
-  --wave-colors: linear-gradient(
-    90deg,
-    var(--color-wefit-ink) 4%,
-    color-mix(in srgb, var(--color-wefit-lime) 35%, var(--color-wefit-ink)) 27%,
-    var(--color-wefit-lime) 47%,
-    var(--color-wefit-coral) 79% 90%,
-    transparent 100%
-  );
-  position: relative;
-  height: clamp(4rem, 6vw, 6rem);
-  overflow: clip;
-  pointer-events: none;
-  background: linear-gradient(
-    var(--color-wefit-ink) 4%,
-    var(--color-wefit-obsidian) 38% 62%,
-    var(--color-wefit-ink) 96%
-  );
-  mask-image: linear-gradient(90deg, transparent, black 9% 91%, transparent);
-}
-
-.home-section-divider-wave,
-.home-section-divider-glow {
-  position: absolute;
-  inset: 12% 0;
-  transform: scaleX(-1);
-}
-
-.home-section-divider-wave {
-  --wave-thickness: clamp(1.5px, 0.15vw, 2.5px);
-  --coral-stroke-thickness: calc(var(--wave-thickness) / 2);
-  width: auto;
-  height: auto;
-}
-
-.home-section-divider-glow {
-  --wave-thickness: clamp(5px, 0.8vw, 12px);
-  opacity: 0.85;
-  filter: blur(clamp(4px, 0.65vw, 10px));
-  mask-image: linear-gradient(90deg, black 50%, rgb(0 0 0 / 40%) 79%);
-}
-
-.home-section-divider-glow::before {
-  position: absolute;
-  inset: 0;
-  content: "";
-}
-
-.home-section-divider-wave,
-.home-section-divider-glow::before {
-  background: var(--wave-colors);
-  /* Keep the logo's small first spike and its deeper second dip. */
-  clip-path: polygon(
-    0 52%,
-    calc(50% - var(--pulse-width) * 0.53) 52%,
-    calc(50% - var(--pulse-width) * 0.46) 43%,
-    calc(50% - var(--pulse-width) * 0.3) 65%,
-    calc(50% - var(--pulse-width) * 0.025) 8%,
-    calc(50% + var(--pulse-width) * 0.24) 75%,
-    calc(50% + var(--pulse-width) * 0.41) 24%,
-    calc(50% + var(--pulse-width) * 0.52) 52%,
-    100% 52%,
-    100% calc(52% + var(--coral-stroke-thickness, var(--wave-thickness))),
-    72% calc(52% + var(--coral-stroke-thickness, var(--wave-thickness))),
-    calc(50% + var(--pulse-width) * 0.48) calc(52% + var(--wave-thickness)),
-    calc(50% + var(--pulse-width) * 0.415) 36%,
-    calc(50% + var(--pulse-width) * 0.245) 90%,
-    calc(50% - var(--pulse-width) * 0.028) 20%,
-    calc(50% - var(--pulse-width) * 0.29) 77%,
-    calc(50% - var(--pulse-width) * 0.475) 48%,
-    calc(50% - var(--pulse-width) * 0.51) calc(52% + var(--wave-thickness)),
-    0 calc(52% + var(--wave-thickness))
-  );
-}
-
-.home-how-it-works-band {
-  border-image: var(--background-image-wefit-page-band) fill 0 / 0 / 0 100vmax;
 }

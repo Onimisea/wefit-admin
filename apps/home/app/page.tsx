@@ -1,3 +1,4 @@
+import { Card } from "@workspace/ui/components/card"
 import { PageFrame } from "@workspace/ui/components/page-frame"
 
 import { HomeChainReaction } from "@/components/home-chain-reaction"
@@ -21,9 +22,9 @@ export default function Page() {
         <HomeSectionDivider />
         <HomeShift />
         <HomeSectionDivider />
-        <div className="home-how-it-works-band">
+        <Card className="block rounded-none bg-transparent p-0 ring-0 [border-image:var(--background-image-wefit-page-band)_fill_0/0/0_100vmax]">
           <HomeHowItWorks />
-        </div>
+        </Card>
         <HomeReasonsAndFaq />
       </PageFrame>
       <HomeFooter />

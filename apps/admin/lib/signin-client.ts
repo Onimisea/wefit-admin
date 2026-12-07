@@ -1,4 +1,4 @@
-import { toast } from "react-toastify"
+import { toast, type Id } from "react-toastify"
 
 import {
   authenticatedSignin,
@@ -197,6 +197,21 @@ export function notifySigninResult(
   const { message, confirmed } = outcomes[result]
   if (confirmed) toast.success(message, { role: "status" })
   else toast.warning(message)
+}
+
+export function signinProgress() {
+  let id: Id | undefined
+
+  return {
+    show(message: string) {
+      if (id === undefined) id = toast.loading(message, { role: "status" })
+      // A delayed update can show the toast again after the request ends.
+      else toast.update(id, { render: message, delay: null })
+    },
+    dismiss() {
+      if (id !== undefined) toast.dismiss(id)
+    },
+  }
 }
 
 export function signinErrorMessage(error: unknown) {

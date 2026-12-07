@@ -1,13 +1,8 @@
 "use client"
 
+import { useMediaPreference } from "@workspace/ui/hooks/use-media-preference"
 import { cn } from "cn"
-import {
-  motion,
-  stagger,
-  useReducedMotion,
-  type MotionProps,
-  type Variants,
-} from "framer-motion"
+import { motion, stagger, type MotionProps, type Variants } from "framer-motion"
 import type { ComponentProps, ReactNode } from "react"
 import { Dialog, Modal, ModalOverlay } from "react-aria-components"
 
@@ -58,25 +53,39 @@ export function sheetMotion(reducedMotion: boolean | null) {
 export function SheetContent({
   animation,
   className,
+  overlayClassName,
   panelClassName,
   children,
   onAnimationComplete,
+  onOpenChange,
+  isOpen,
+  dialogId,
 }: {
   animation: SheetAnimation
   className?: string
+  overlayClassName?: string
   panelClassName?: string
   children: ReactNode
   onAnimationComplete?: MotionProps["onAnimationComplete"]
+  onOpenChange?: (open: boolean) => void
+  isOpen?: boolean
+  dialogId?: string
 }) {
-  const { initial, overlay, panel } = sheetMotion(useReducedMotion())
+  const reducedMotion = useMediaPreference("(prefers-reduced-motion: reduce)")
+  const { initial, overlay, panel } = sheetMotion(reducedMotion)
   if (animation === "closed") return null
 
   return (
     <MotionOverlay
       isDismissable
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
       isExiting={animation === "closing"}
       data-slot="sheet-overlay"
-      className="fixed inset-0 z-50 overflow-hidden bg-wefit-scrim"
+      className={cn(
+        "fixed inset-0 z-50 overflow-hidden bg-wefit-scrim",
+        overlayClassName
+      )}
       initial={initial}
       animate={animation}
       variants={overlay}
@@ -91,6 +100,7 @@ export function SheetContent({
         variants={panel}
       >
         <Dialog
+          id={dialogId}
           data-slot="sheet"
           className={cn(
             "h-full overflow-y-auto overscroll-contain bg-popover p-5 text-popover-foreground outline-none",

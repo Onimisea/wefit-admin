@@ -37,12 +37,15 @@ test("compact reversed pulse dividers sit on either side of The Shift", async ({
 
   for (const divider of await dividers.all()) {
     const wave = divider.locator('[data-slot="separator"]')
-    const glow = divider.locator(".home-section-divider-glow")
+    const glow = divider.locator('[data-slot="pulse-divider-glow"]')
     await expect(divider).toHaveAttribute("aria-hidden", "true")
     await expect(divider).toHaveCSS(
       "background-image",
       /rgb\(13, 22, 19\).*rgb\(11, 12, 14\).*rgb\(13, 22, 19\)/
     )
+    await expect(divider).toHaveCSS("mask-image", /9%.*91%/)
+    await expect(wave).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+    await expect(wave).toHaveCSS("outline-style", "none")
     await expect(wave).toHaveCSS(
       "background-image",
       /rgb\(13, 22, 19\).*rgb\(200, 242, 41\).*rgb\(255, 107, 74\)/

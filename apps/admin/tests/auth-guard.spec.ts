@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test"
 
 const protectedPaths = [
   "/",
-  "/waitlist",
-  "/waitlist/entry",
+  "/waitlists",
+  "/waitlists/entry",
   "/users",
   "/users/member",
   "/admins",
@@ -40,7 +40,7 @@ test("protected pages stay closed when session verification is unavailable", asy
 test("a protected POST redirects without resubmitting its body", async ({
   request,
 }) => {
-  const response = await request.post("/waitlist", { maxRedirects: 0 })
+  const response = await request.post("/waitlists", { maxRedirects: 0 })
 
   expect(response.status()).toBe(303)
   expect(response.headers()["location"]).toBe("/signin")
@@ -87,7 +87,7 @@ test("public assets are outside the guard", async ({ request }) => {
 test("a protected API route rejects unauthenticated requests with JSON", async ({
   request,
 }) => {
-  const response = await request.get("/api/waitlist", { maxRedirects: 0 })
+  const response = await request.post("/api/waitlists", { maxRedirects: 0 })
 
   expect(response.status()).toBe(401)
   expect(response.headers()["cache-control"]).toBe("no-store")

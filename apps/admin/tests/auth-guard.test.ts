@@ -14,7 +14,7 @@ function request(path: string, cookie?: string) {
   })
 }
 
-test("only the signin page, its assets, and the signin start are outside the guard", () => {
+test("the session entry points and the exact sign-out route are outside the staff guard", () => {
   const guarded = new RegExp("^" + config.matcher[0] + "$")
 
   for (const path of [
@@ -22,12 +22,14 @@ test("only the signin page, its assets, and the signin start are outside the gua
     "/signin/glows.webp",
     "/api/signin",
     "/api/signin/complete",
+    "/api/signout",
   ]) {
     assert.equal(guarded.test(path), false, path)
   }
   for (const path of [
     "/api/signin/complete/extra",
     "/api/signins",
+    "/api/signout/extra",
     "/api/users",
   ]) {
     assert.equal(guarded.test(path), true, path)

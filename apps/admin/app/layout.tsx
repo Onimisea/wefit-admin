@@ -24,8 +24,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className="dark font-sans antialiased">
-      <body>
+    <html lang="en" className="dark wefit-document font-sans antialiased">
+      <body className="bg-background text-foreground [--toastify-font-family:--theme(--font-sans)] [&_h1]:font-heading [&_h2]:font-heading">
         {children}
         <ToastNotifications />
       </body>

@@ -62,9 +62,11 @@ mock.module("next/navigation", {
   namedExports: { useRouter: () => ({ replace: replaceRoute }) },
 })
 
-const { cleanup, fireEvent, render, screen, waitFor } =
+const { act, cleanup, fireEvent, render, screen, waitFor, within } =
   await import("@testing-library/react")
 const { toast } = await import("react-toastify")
+const { ToastNotifications } =
+  await import("@workspace/ui/components/toast-notifications")
 const { default: SigninPage } = await import("../app/signin/page")
 
 test("signin shows the original logo and two separate artwork layers", (t) => {
@@ -100,9 +102,22 @@ function mockToasts(t: TestContext) {
   }
 }
 
-function renderForm(t: TestContext) {
+function renderSignin(t: TestContext) {
   t.after(cleanup)
-  render(<SigninPage />)
+  render(
+    <>
+      <SigninPage />
+      <ToastNotifications />
+    </>
+  )
+}
+
+function notifications() {
+  return within(screen.getByRole("region", { name: "Notifications" }))
+}
+
+function renderForm(t: TestContext) {
+  renderSignin(t)
   return {
     form: screen.getByRole("form", { name: "Admin signin" }),
     email: screen.getByLabelText("Work email"),
@@ -257,7 +272,7 @@ test("the passkey assertion is verified before redirecting to Overview", async (
   fireEvent.change(email, { target: { value: " staff@wefitwow.com " } })
   fireEvent.submit(form)
 
-  await screen.findByText("Verifying passkey…")
+  await notifications().findByText("Verifying passkey…")
   assert.equal(replaceRoute.mock.callCount(), 0)
   assert.deepEqual(sentBody(fetch), {
     email: "staff@wefitwow.com",
@@ -333,7 +348,7 @@ for (const [outcome, result, message] of [
       const { form, email } = renderForm(t)
       fireEvent.change(email, { target: { value: "staff@wefitwow.com" } })
       fireEvent.submit(form)
-      await screen.findByText(message)
+      await notifications().findByText(message)
       assert.equal(fetch.mock.callCount(), result ? 2 : 1)
       assert.equal(replaceRoute.mock.callCount(), 0)
       fireEvent.click(
@@ -342,7 +357,7 @@ for (const [outcome, result, message] of [
         })
       )
       assert.ok(await screen.findByLabelText("Password"))
-      assert.equal(screen.queryByText(message), null)
+      assert.equal(within(form).queryByText(message), null)
     }
   )
 }
@@ -369,7 +384,7 @@ test("a failed passkey start keeps the user on signin", async (t) => {
   fireEvent.change(email, { target: { value: "staff@wefitwow.com" } })
   fireEvent.submit(form)
 
-  await screen.findByText("Admin signin is currently unavailable.")
+  await notifications().findByText("Admin signin is currently unavailable.")
   assert.equal(fetch.mock.callCount(), 1)
   assert.equal(replaceRoute.mock.callCount(), 0)
 })
@@ -378,7 +393,7 @@ async function atCodeStep(
   t: TestContext,
   complete?: () => Response | Promise<Response>
 ) {
-  const toasts = mockToasts(t)
+  const success = t.mock.method(toast, "success", () => "success")
   const fetch = t.mock.method(globalThis, "fetch", async (path: string) =>
     path === "/api/signin" ? Response.json(totpChallenge) : complete!()
   )
@@ -389,7 +404,7 @@ async function atCodeStep(
   })
   fireEvent.submit(form)
   const code = await screen.findByLabelText("Authenticator code")
-  return { toasts, fetch, form, email, code }
+  return { success, fetch, form, email, code }
 }
 
 test("the password step shows only the password until the API confirms an authenticator", async (t) => {
@@ -403,14 +418,14 @@ test("the password step shows only the password until the API confirms an authen
 })
 
 test("a correct password with an authenticator moves on to the code step", async (t) => {
-  const { toasts, fetch } = await atCodeStep(t)
+  const { success, fetch } = await atCodeStep(t)
 
   assert.deepEqual(sentBody(fetch), {
     email: "staff@wefitwow.com",
     method: "password_totp",
     password: " Str0ng!Password ",
   })
-  assert.deepEqual(toasts.success.mock.calls[0]?.arguments, [
+  assert.deepEqual(success.mock.calls[0]?.arguments, [
     "Password accepted. Enter the 6-digit code from your authenticator app.",
     { role: "status" },
   ])
@@ -442,7 +457,7 @@ test("the authenticator code is verified before redirecting to Overview", async 
 
   fireEvent.change(code, { target: { value: "012345" } })
   fireEvent.submit(form)
-  await screen.findByText("Verifying authenticator code…")
+  await notifications().findByText("Verifying authenticator code…")
   assert.equal(replaceRoute.mock.callCount(), 0)
   const [path, options] = fetch.mock.calls[1]!.arguments as unknown as [
     string,
@@ -477,8 +492,9 @@ for (const [status, message] of [
     )
     fireEvent.change(code, { target: { value: "012345" } })
     fireEvent.submit(form)
-    const feedback = await screen.findByText(message)
-    assert.equal(feedback.getAttribute("role"), "alert")
+    const feedback = await notifications().findByText(message)
+    assert.ok(feedback.closest('[role="alert"]'))
+    assert.equal(within(form).queryByText(message), null)
     const password = (await screen.findByLabelText(
       "Password"
     )) as HTMLInputElement
@@ -699,10 +715,12 @@ const newPassword = "TestPassword1!"
 
 function invitePage(
   t: TestContext,
-  respond: (action: string, body: Record<string, unknown>) => Response,
+  respond: (
+    action: string,
+    body: Record<string, unknown>
+  ) => Response | Promise<Response>,
   token = inviteToken
 ) {
-  mockToasts(t)
   replaceRoute.mock.resetCalls()
   window.history.replaceState(null, "", "/signin#token=" + token)
   t.after(() => window.history.replaceState(null, "", "/signin"))
@@ -717,8 +735,7 @@ function invitePage(
       return respond(body.action, body)
     }
   )
-  t.after(cleanup)
-  render(<SigninPage />)
+  renderSignin(t)
   return bodies
 }
 
@@ -764,11 +781,28 @@ test("a temporary invitation lookup failure can retry from memory", async (t) =>
       ? new Response(null, { status: 503 })
       : Response.json(inviteDetails)
   )
+  await notifications().findByText("Admin signin is currently unavailable.")
   fireEvent.click(
     await screen.findByRole("button", { name: "Retry invitation" })
   )
   await screen.findByRole("button", { name: "Set up a passkey" })
   assert.equal(attempts, 2)
+})
+
+test("leaving signin suppresses a late invitation error toast", async (t) => {
+  const reportError = t.mock.method(toast, "error", () => "invitation-error")
+  let finishLookup!: (response: Response) => void
+  const lookup = new Promise<Response>((resolve) => {
+    finishLookup = resolve
+  })
+  const requests = invitePage(t, () => lookup)
+  await waitFor(() => assert.equal(requests.length, 1))
+  cleanup()
+
+  await act(async () => {
+    finishLookup(new Response(null, { status: 503 }))
+  })
+  assert.equal(reportError.mock.callCount(), 0)
 })
 
 test("a cancelled invitation displays unavailable", async (t) => {
@@ -902,12 +936,9 @@ for (const [label, status] of [
       await waitFor(() =>
         assert.deepEqual(replaceRoute.mock.calls[0]?.arguments, ["/"])
       )
+    else if (status === 409) await screen.findByText("Invitation unavailable")
     else
-      await screen.findByText(
-        status === 409
-          ? "Invitation unavailable"
-          : "Admin signin is currently unavailable."
-      )
+      await notifications().findByText("Admin signin is currently unavailable.")
     assert.deepEqual(
       bodies.map((body) => body.action),
       ["validate", "enroll", "enroll_complete", "signin", "signin_complete"]
@@ -927,7 +958,7 @@ for (const supported of [true, false]) {
         "form"
       )!
     )
-    await screen.findByText(
+    await notifications().findByText(
       "Passkey setup was cancelled or timed out. Try again or use an authenticator app."
     )
     assert.ok(
@@ -968,7 +999,8 @@ for (const [rejectedAction, status, message] of [
         })
       )
     else fireEvent.submit(await fillAuthenticatorSetup())
-    await screen.findByText(message)
+    if (status === 404) await screen.findByRole("heading", { name: message })
+    else await notifications().findByText(message)
     assert.equal(replaceRoute.mock.callCount(), 0)
   })
 }
