@@ -1,4 +1,5 @@
 import { Card } from "@workspace/ui/components/card"
+import { buttonColorTransition } from "@workspace/ui/lib/button-variants"
 import { cn } from "@workspace/ui/lib/utils"
 import Link from "next/link"
 
@@ -57,7 +58,10 @@ export function OverviewTrend({
               aria-current={selected[group] === period ? "true" : undefined}
               prefetch={false}
               scroll={false}
-              className="inline-flex min-h-8 items-center rounded-full px-[0.82rem] py-[0.2rem] text-[0.85rem] hover:bg-[#d0fb88] hover:text-[#122010] aria-[current=true]:bg-[#d0fb88] aria-[current=true]:font-bold aria-[current=true]:text-[#122010]"
+              className={cn(
+                buttonColorTransition,
+                "inline-flex min-h-8 items-center rounded-full px-[0.82rem] py-[0.2rem] text-[0.85rem] hover:bg-[#d0fb88] hover:text-[#122010] aria-[current=true]:bg-[#d0fb88] aria-[current=true]:font-bold aria-[current=true]:text-[#122010]"
+              )}
             >
               {label}
             </Link>

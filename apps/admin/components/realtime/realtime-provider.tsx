@@ -5,6 +5,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -12,7 +13,7 @@ import {
 
 import { listenForChanges } from "@/lib/realtime-client"
 
-type Listeners = { add(listener: () => void): () => void }
+type Listeners = { add(listener: () => void): () => void; refresh: () => void }
 
 const RealtimeContext = createContext<Listeners | null>(null)
 
@@ -42,19 +43,23 @@ export function ConnectedRealtimeProvider({
   connect: Connect
   children: ReactNode
 }) {
-  const router = useRouter()
+  const { refresh } = useRouter()
   const [listeners] = useState(() => new Set<() => void>())
-  const [registry] = useState<Listeners>(() => ({
-    add(listener) {
-      listeners.add(listener)
-      return () => void listeners.delete(listener)
-    },
-  }))
+  const registry = useMemo<Listeners>(
+    () => ({
+      add(listener) {
+        listeners.add(listener)
+        return () => void listeners.delete(listener)
+      },
+      refresh,
+    }),
+    [listeners, refresh]
+  )
 
   useEffect(() => {
     if (!enabled) return
     function changed() {
-      router.refresh()
+      registry.refresh()
       listeners.forEach((listener) => listener())
     }
     let stop: (() => void) | undefined
@@ -73,7 +78,7 @@ export function ConnectedRealtimeProvider({
       stop?.()
       document.removeEventListener("visibilitychange", visible)
     }
-  }, [connect, enabled, listeners, router])
+  }, [connect, enabled, listeners, registry])
 
   return <RealtimeContext value={registry}>{children}</RealtimeContext>
 }
@@ -86,4 +91,8 @@ export function useRealtimeChange(onChange: () => void) {
     latest.current = onChange
   })
   useEffect(() => registry?.add(() => latest.current()), [registry])
+}
+
+export function useDashboardRefresh() {
+  return useContext(RealtimeContext)?.refresh
 }

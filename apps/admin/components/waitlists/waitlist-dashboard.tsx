@@ -10,6 +10,7 @@ import {
 } from "@workspace/ui/components/pill-form-controls"
 import { Separator } from "@workspace/ui/components/separator"
 import { SheetContent } from "@workspace/ui/components/sheet"
+import { buttonColorTransition } from "@workspace/ui/lib/button-variants"
 import { cn } from "@workspace/ui/lib/utils"
 import { Search } from "lucide-react"
 import { useRef, useState, type FormEvent } from "react"
@@ -17,7 +18,10 @@ import { Form } from "react-aria-components"
 
 import { useReauthentication } from "@/components/auth/reauthentication"
 import { Group, Text } from "@/components/overview/overview-aria"
-import { useRealtimeChange } from "@/components/realtime/realtime-provider"
+import {
+  useDashboardRefresh,
+  useRealtimeChange,
+} from "@/components/realtime/realtime-provider"
 import { glowingPanelBackground } from "@/components/overview/overview-classes"
 import type { Overview } from "@/lib/overview-contract"
 import type { WaitlistPermissions } from "@/lib/server/waitlists"
@@ -61,11 +65,13 @@ export function WaitlistDashboard({
 }: {
   initial: { page: WaitlistPage | null; error: string | null; asOf: number }
   metrics: Overview["waitlist"]
-  permissions: WaitlistPermissions
+  permissions?: WaitlistPermissions
 }) {
   const requestReauthentication = useReauthentication()
+  const refreshDashboard = useDashboardRefresh()
   const [page, setPage] = useState(initial.page)
   const [unfilteredPage, setUnfilteredPage] = useState(initial.page)
+  const [serverPage, setServerPage] = useState(initial.page)
   const [issue, setIssue] = useState(initial.error)
   const [status, setStatus] = useState<WaitlistStatus>()
   const [positions, setPositions] = useState<Position[]>([firstPage])
@@ -76,16 +82,26 @@ export function WaitlistDashboard({
   const [busy, setBusy] = useState(false)
   const [admissionOpen, setAdmissionOpen] = useState(false)
   const [announcement, setAnnouncement] = useState("")
+  const joined = metrics?.joined_group?.value
+  const [admissions, setAdmissions] = useState({ baseline: joined, count: 0 })
   const requestInProgress = useRef(false)
+  if (serverPage !== initial.page) {
+    setServerPage(initial.page)
+    if (initial.page) setUnfilteredPage(initial.page)
+  }
+  if (admissions.baseline !== joined)
+    setAdmissions({ baseline: joined, count: 0 })
   const position = positions.at(-1)!
   const items = page?.items ?? []
   const entries = search
     ? items.filter((entry) => matchesWaitlistEntry(entry, search))
     : items
   const signIn = issue === "session_expired"
+  const joinedTotal =
+    joined === undefined ? undefined : joined + admissions.count
   const total =
     status === "joined_group"
-      ? metrics?.joined_group?.value
+      ? joinedTotal
       : !status
         ? metrics?.total.value
         : undefined
@@ -183,7 +199,9 @@ export function WaitlistDashboard({
     }
     setPage((current) => updatePage(current, status))
     setUnfilteredPage((current) => updatePage(current))
+    setAdmissions((current) => ({ ...current, count: current.count + 1 }))
     setAnnouncement("Entry marked as joined.")
+    refreshDashboard?.()
     if (status) void load(status, positions, true)
   }
 
@@ -204,7 +222,7 @@ export function WaitlistDashboard({
   const end = position.offset + items.length
   const resultTotal = page?.next_cursor ? total : end
   const paginationButton =
-    "focus-visible:wefit-focus! min-h-10 rounded-xl border-white/35 bg-[#082920] px-5 text-white hover:bg-[#114632] desktop-lg:text-base"
+    "focus-visible:wefit-focus! min-h-10 rounded-xl border-white/35 bg-[#082920] px-5 text-white desktop-lg:text-base"
 
   return (
     <Group className="min-w-0">
@@ -213,6 +231,7 @@ export function WaitlistDashboard({
           metrics={metrics}
           snapshot={unfilteredPage}
           asOf={initial.asOf}
+          joinedTotal={joinedTotal}
         />
 
         <Form
@@ -265,6 +284,7 @@ export function WaitlistDashboard({
               onPress={() => void load(filter.status, [firstPage])}
               isDisabled={busy || signIn || issue === "forbidden"}
               className={cn(
+                buttonColorTransition,
                 "focus-visible:wefit-focus! desktop-lg:min-w-28 desktop-lg:text-lg relative h-11 min-w-0 flex-1 rounded-none px-1 text-[0.82rem] font-normal whitespace-normal hover:bg-white/5 sm:min-w-20 sm:flex-none sm:px-5 sm:text-sm",
                 filter.status === status &&
                   "font-bold text-[#d7ff45] after:absolute after:inset-x-2 after:bottom-0 after:h-1 after:rounded-t-full after:bg-[#d7ff45] after:content-['']"
@@ -283,13 +303,13 @@ export function WaitlistDashboard({
                 : waitlistMessage(issue)}
             </Text>
             {signIn ? (
-              <LinkButton href="/signin" variant="outline">
+              <LinkButton href="/signin" variant="lime-outline">
                 Sign in
               </LinkButton>
             ) : (
               issue !== "forbidden" && (
                 <Button
-                  variant="outline"
+                  variant="lime-outline"
                   onPress={() => void load(status, [firstPage])}
                 >
                   {issue === "page_expired" ? "Go to page 1" : "Retry"}
@@ -333,7 +353,7 @@ export function WaitlistDashboard({
               </Text>
               <Group className="desktop-lg:gap-5 flex flex-wrap items-center gap-2">
                 <Button
-                  variant="outline"
+                  variant="lime-outline"
                   className={cn(paginationButton, "desktop-lg:min-w-28")}
                   isDisabled={busy || positions.length < 2}
                   onPress={() => void load(status, positions.slice(0, -1))}
@@ -344,7 +364,7 @@ export function WaitlistDashboard({
                   Page {positions.length}
                 </Text>
                 <Button
-                  variant="outline"
+                  variant="lime-outline"
                   className={cn(
                     paginationButton,
                     "desktop-lg:min-w-20 border-wefit-lime"
@@ -390,7 +410,7 @@ export function WaitlistDashboard({
         >
           <WaitlistEntryPanel
             entry={selected}
-            canAdmit={(page?.can_admit ?? permissions.admit) !== false}
+            canAdmit={(page?.can_admit ?? permissions?.admit) !== false}
             busy={busy}
             close={() => setDrawerOpen(false)}
             openAdmission={() => setAdmissionOpen(true)}

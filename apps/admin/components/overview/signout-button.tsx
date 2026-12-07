@@ -78,11 +78,11 @@ export function SignOutButton({
 
   return (
     <Button
-      variant="outline"
+      variant="lime-outline"
       onPress={activate}
       isPending={pending}
       className={cn(
-        "mx-auto mt-auto min-h-12 w-[clamp(3rem,calc(100cqw-3.5rem),12rem)] justify-start gap-4 overflow-hidden rounded-full border border-wefit-coral/50 bg-[linear-gradient(100deg,#301c1988,#67352966)] pr-0 pl-[clamp(0.75rem,calc((100cqw-5rem)/3),1.85rem)] text-base text-[#ff947c] transition-none [&_svg]:size-6",
+        "mx-auto mt-auto min-h-12 w-[clamp(3rem,calc(100cqw-3.5rem),12rem)] justify-start gap-4 overflow-hidden rounded-full border border-wefit-coral/50 bg-[linear-gradient(100deg,#301c1988,#67352966)] pr-0 pl-[clamp(0.75rem,calc((100cqw-5rem)/3),1.85rem)] text-base text-[#ff947c] hover:bg-none [&_svg]:size-6",
         className
       )}
     >

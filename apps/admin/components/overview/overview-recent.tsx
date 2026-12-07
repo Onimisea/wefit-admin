@@ -8,8 +8,9 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { limeOutlineButtonClassName } from "@workspace/ui/lib/button-variants"
 import { cn } from "@workspace/ui/lib/utils"
-import { ArrowRight, CalendarDays, Clock3, Mail, Users } from "lucide-react"
+import { CalendarDays, Clock3, Mail, Users } from "lucide-react"
 import Link from "next/link"
 
 import type { Overview } from "@/lib/overview-contract"
@@ -28,7 +29,7 @@ type RecentProps =
   | { group: "members"; rows: MemberRows | undefined }
 
 const actionClassName =
-  "inline-flex min-h-10 items-center gap-2 rounded-full border border-[#7de699] px-[0.72rem] text-[0.85rem] font-bold whitespace-nowrap text-wefit-lime hover:bg-[#82d6a421]"
+  "focus-visible:wefit-focus inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-[#7de699] bg-transparent px-[0.72rem] text-[0.85rem] font-bold whitespace-nowrap text-wefit-lime"
 
 const headerCellClassName =
   "h-auto border-y border-[#d3fdec22] bg-white/[0.043] px-[0.42rem] py-2 text-start font-bold text-[#f5fffa] first:rounded-l-xl first:border-l last:rounded-r-xl last:border-r xl:h-[2.4rem] xl:px-3.5"
@@ -73,16 +74,18 @@ export function OverviewRecent(props: RecentProps) {
         {waitlist || props.rows ? (
           <Link
             href={waitlist ? "/waitlists" : "/users"}
-            prefetch={false}
-            className={actionClassName}
+            prefetch={waitlist ? undefined : false}
+            className={cn(limeOutlineButtonClassName, actionClassName)}
           >
             {waitlist ? "View waitlist" : "View users"}
-            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         ) : (
-          <LinkButton variant="outline" isDisabled className={actionClassName}>
+          <LinkButton
+            variant="lime-outline"
+            isDisabled
+            className={actionClassName}
+          >
             View users
-            <ArrowRight className="size-4" aria-hidden="true" />
           </LinkButton>
         )}
       </Group>

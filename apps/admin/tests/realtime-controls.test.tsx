@@ -273,6 +273,42 @@ function openDashboard(items: WaitlistEntry[]) {
   )
 }
 
+test("an admission refreshes server totals and reconciles the local count", async (t) => {
+  reset(t)
+  const admitted = { ...entry, status: "joined_group", revision: 2 } as const
+  service(t, () => Response.json(admitted))
+  const first = { ...list([entry]), next_cursor: "second-page" }
+  const renderPage = (page: WaitlistPage | null, value: number) => (
+    <SignOutProvider>
+      <ConnectedRealtimeProvider enabled connect={connect}>
+        <WaitlistDashboard
+          initial={{ page, error: null, asOf: 1796500000000 }}
+          permissions={permissions}
+          metrics={{
+            daily_joins: { value: 0, change_pct: null },
+            total: { value: 25, change_pct: null },
+            joined_group: { value, change_pct: null },
+            trend: [],
+          }}
+        />
+      </ConnectedRealtimeProvider>
+    </SignOutProvider>
+  )
+  const { rerender } = render(renderPage(first, 7))
+  fireEvent.click(screen.getByRole("button", { name: "View Adebayo Ajayi" }))
+  fireEvent.click(await screen.findByRole("button", { name: "Mark as joined" }))
+  const phone = screen.getByRole("textbox", { name: "Full WhatsApp number" })
+  fireEvent.change(phone, { target: { value: entry.whatsapp_number } })
+  fireEvent.submit(phone.closest("form")!)
+  await waitFor(() => assert.equal(refresh.mock.callCount(), 1))
+  assert.ok(screen.getByText("8"))
+  rerender(renderPage({ ...first, items: [admitted] }, 8))
+  assert.ok(screen.getByText("8"))
+  assert.equal(screen.queryByText("9"), null)
+  rerender(renderPage(null, 8))
+  assert.ok(screen.getByText("8"))
+})
+
 test("a realtime change refetches the waitlist in place and keeps the search", async (t) => {
   reset(t)
   const upstream = service(t, () => Response.json(list([entry, newcomer])))

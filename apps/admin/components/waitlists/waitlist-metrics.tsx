@@ -17,10 +17,12 @@ export function WaitlistMetrics({
   metrics,
   snapshot,
   asOf,
+  joinedTotal,
 }: {
   metrics: Overview["waitlist"]
   snapshot: WaitlistPage | null
   asOf: number
+  joinedTotal: number | undefined
 }) {
   const retained = summarizeRetainedWaitlist(snapshot, asOf)
   const cards = [
@@ -40,7 +42,7 @@ export function WaitlistMetrics({
     {
       label: "Joined group",
       icon: Users,
-      value: metrics?.joined_group?.value ?? retained?.joined,
+      value: retained?.joined ?? joinedTotal,
       glow: "bg-[linear-gradient(143deg,#143e33,#072c22_72%)]",
     },
   ]

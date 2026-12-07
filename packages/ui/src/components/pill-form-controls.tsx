@@ -1,6 +1,7 @@
 "use client"
 
 import { Button } from "@workspace/ui/components/button"
+import { buttonColorTransition } from "@workspace/ui/lib/button-variants"
 import {
   pillActionClassName,
   textActionColors,
@@ -24,7 +25,7 @@ export const pillFieldLabelClassName =
 export const pillSubmitClassName = cn(
   pillActionClassName,
   "border-0 bg-wefit-lime text-wefit-ink no-underline [box-shadow:none]!",
-  "transition-colors duration-240 ease-[cubic-bezier(0.25,0.1,0.35,1)] motion-reduce:transition-none",
+  buttonColorTransition,
   "hover:bg-wefit-coral hover:text-wefit-white focus:bg-wefit-coral focus:text-wefit-white",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wefit-white active:bg-wefit-coral active:text-wefit-white"
 )

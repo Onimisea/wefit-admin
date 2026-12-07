@@ -32,7 +32,7 @@ export function OverviewToolbar({
     <Group className="ms-auto flex max-w-full items-center justify-end gap-2.5 lg:self-start">
       <PopoverTrigger>
         <Button
-          variant="outline"
+          variant="lime-outline"
           size="icon"
           className="relative h-11 w-14 rounded-2xl border-white/20 bg-white/5 [&_svg]:size-6"
           aria-label={

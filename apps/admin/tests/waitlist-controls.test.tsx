@@ -381,6 +381,22 @@ test("admission updates the selected entry without fetching the unfiltered list 
   assert.equal(api.mock.callCount(), 1)
 })
 
+test("successful admission immediately increments the joined total on a paginated list", async (t) => {
+  const backend = service(t, () =>
+    Response.json({ ...entry, revision: 2, status: "joined_group" })
+  )
+  dashboard(t)
+  await openEntry()
+  press("Mark as joined")
+  field("Full WhatsApp number", entry.whatsapp_number)
+  submitFrom("Full WhatsApp number")
+  await screen.findByText("Entry marked as joined.")
+  await closeEntry()
+  const cards = within(screen.getByRole("group", { name: "Waitlist metrics" }))
+  assert.ok(cards.getByText("947"))
+  assert.equal(backend.mock.callCount(), 1)
+})
+
 test("admission requires the matching number and removes the entry from the pending filter", async (t) => {
   let admitted = false
   const api = service(t, (input) => {
@@ -481,6 +497,25 @@ function admissionDialog(t: TestContext) {
   )
   return { close, onAdmitted, onStale }
 }
+
+test("the admission modal uses the shared pill field and label styling", (t) => {
+  admissionDialog(t)
+  const input = screen.getByRole<HTMLInputElement>("textbox", {
+    name: "Full WhatsApp number",
+  })
+  const container = input.closest('[data-slot="field-content"]')
+  assert.ok(container)
+  assert.ok(
+    container.classList.contains("has-[:placeholder-shown]:border-wefit-lime")
+  )
+  assert.ok(container.classList.contains("border-wefit-coral"))
+  assert.ok(input.classList.contains("rounded-full"))
+  assert.ok(input.classList.contains("placeholder:text-wefit-text-secondary"))
+  assert.ok(input.labels?.[0]?.classList.contains("font-bold"))
+  assert.equal(input.type, "tel")
+  assert.equal(input.name, "phone")
+  assert.equal(input.required, true)
+})
 
 test("busy submissions stay protected from duplicate submits and dismissal, then surface reauthentication", async (t) => {
   const reply = pendingResponse()

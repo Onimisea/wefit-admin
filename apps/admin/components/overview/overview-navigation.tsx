@@ -37,7 +37,7 @@ export function OverviewNavigation({
             <NavigationMenuItem key={href}>
               <Link
                 href={href}
-                prefetch={href === "/" ? undefined : false}
+                prefetch={active ? false : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   navLinkClassName,
