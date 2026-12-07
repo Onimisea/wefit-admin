@@ -28,7 +28,9 @@ export function OverviewMetrics({
       className={cn(
         panelClassName,
         "overflow-hidden xl:min-h-[148px] xl:gap-[1.15rem] xl:px-7 xl:py-[0.95rem]",
-        isWaitlist ? "overview-metrics-waitlist" : "desktop-lg:pl-8"
+        isWaitlist
+          ? "overview-metrics-waitlist bg-[radial-gradient(ellipse_at_100%_0%,#63df9c_0%,#258657_13%,transparent_35%),linear-gradient(151deg,#153930e0,#06201bea_52%,#0a2924ed)]"
+          : "desktop-lg:pl-8 bg-[radial-gradient(ellipse_at_100%_0%,#ee866a_0%,#a55243_10%,transparent_34%),linear-gradient(151deg,#153930e0,#06201bea_52%,#0a2924ed)]"
       )}
     >
       <Heading
@@ -55,8 +57,12 @@ export function OverviewMetrics({
               {label}
             </Text>
             <Text className="flex flex-wrap items-baseline gap-x-3.5">
-              <Text className="text-[clamp(1.5rem,2.2vw,2.1rem)] leading-none font-bold tabular-nums">
-                {metric ? numbers.format(metric.value) : "—"}
+              <Text className="font-heading text-[clamp(1.5rem,2.2vw,2.1rem)] leading-none font-bold tabular-nums">
+                {metric ? (
+                  numbers.format(metric.value)
+                ) : (
+                  <Text aria-label="Unavailable">—</Text>
+                )}
               </Text>
               {metric && metric.change_pct !== null && (
                 <MetricChange change={metric.change_pct} />

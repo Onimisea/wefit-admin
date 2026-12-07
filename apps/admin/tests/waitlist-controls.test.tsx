@@ -70,8 +70,8 @@ const { act, cleanup, fireEvent, render, screen, waitFor, within } =
   await import("@testing-library/react")
 const { WaitlistDashboard } =
   await import("../components/waitlists/waitlist-dashboard")
-const { WaitlistActionDialog } =
-  await import("../components/waitlists/waitlist-action-dialog")
+const { WaitlistAdmissionDialog } =
+  await import("../components/waitlists/waitlist-admission-dialog")
 const { sendWaitlistRequest, waitlistIssue, waitlistMessage } =
   await import("../components/waitlists/waitlist-client")
 const { waitlistPage } = await import("../lib/waitlist-contract")
@@ -184,7 +184,9 @@ function submitFrom(label: string) {
 function search(value: string) {
   const input = screen.getByRole("searchbox")
   fireEvent.change(input, { target: { value } })
-  submitFrom("Exact email or WhatsApp number on this page")
+  submitFrom(
+    "Search by name, WhatsApp number, wellness goal, or status on this page"
+  )
 }
 
 function nextFrame() {
@@ -207,24 +209,35 @@ async function closeEntry() {
   )
 }
 
-test("clearing the exact search also clears its live result announcement", async (t) => {
+test("clearing the search also clears its live result announcement", async (t) => {
   dashboard(t)
-  search(" Adebayo@example.com ")
+  search(" BAyo Aj ")
   await screen.findByRole("dialog", { name: "Waitlist entry" })
   await closeEntry()
   assert.ok(screen.getByText("One matching entry on this page."))
-  assert.ok(screen.getByText("1 exact match on this page"))
+  assert.ok(screen.getByText("1 match on this page"))
   const input = screen.getByRole("searchbox")
   fireEvent.change(input, { target: { value: "" } })
   assert.ok(!screen.queryByText("One matching entry on this page."))
   assert.ok(screen.getByRole("button", { name: "View Ada Nwosu" }))
 })
 
-test("exact misses, whitespace searches, pointer and keyboard selection, and close", async (t) => {
+test("partial status searches keep all matches visible without opening the drawer", (t) => {
+  const backend = service(t, () => Response.json(list([])))
+  dashboard(t)
+  search("GrOup")
+  assert.ok(screen.getByText("2 matches on this page"))
+  assert.ok(screen.getByRole("button", { name: "View Adebayo Ajayi" }))
+  assert.ok(screen.getByRole("button", { name: "View Ada Nwosu" }))
+  assert.ok(!screen.queryByRole("dialog", { name: "Waitlist entry" }))
+  assert.equal(backend.mock.callCount(), 0)
+})
+
+test("search misses, whitespace searches, pointer and keyboard selection, and close", async (t) => {
   dashboard(t)
   search("unknown@example.com")
-  assert.ok(screen.getByText("No exact match on this page."))
-  assert.ok(screen.getByText("0 exact matches on this page"))
+  assert.ok(screen.getByText("No matches on this page."))
+  assert.ok(screen.getByText("0 matches on this page"))
   assert.ok(!screen.queryByRole("dialog", { name: "Waitlist entry" }))
 
   search("  ")
@@ -320,7 +333,7 @@ for (const code of [
     assert.ok(!screen.queryByRole("dialog", { name: "Waitlist entry" }))
     assert.equal(
       screen.queryByRole("link", { name: "Sign in" })?.getAttribute("href"),
-      code === "forbidden" ? undefined : "/signin"
+      code === "session_expired" ? "/signin" : undefined
     )
   })
 }
@@ -351,23 +364,21 @@ test("an empty list has its own status and read-only rows show no mutations", as
   assert.ok(!panel().queryByText("5 Dec 2026, 15:27 WAT"))
 })
 
-test("edit saves changed fields with the current revision and keeps the selection", async (t) => {
-  service(t, (input) => {
-    assert.deepEqual(input, {
-      action: "patch",
-      id: entry.id,
-      revision: 1,
-      change: { wellness_goal: "Walk daily" },
-    })
-    return Response.json({ ...entry, revision: 2, wellness_goal: "Walk daily" })
+test("admission updates the selected entry without fetching the unfiltered list again", async (t) => {
+  const api = service(t, (input) => {
+    assert.equal(input.action, "patch")
+    return Response.json({ ...entry, revision: 2, status: "joined_group" })
   })
   dashboard(t)
   await openEntry()
-  press("Edit details")
-  field("Wellness goal", " Walk daily ")
-  submitFrom("Wellness goal")
-  await screen.findByText("Entry details saved.")
-  assert.ok(panel().getByText("Walk daily"))
+  press("Mark as joined")
+  field("Full WhatsApp number", entry.whatsapp_number)
+  submitFrom("Full WhatsApp number")
+  await screen.findByText("Entry marked as joined.")
+  assert.ok(panel().getByText("Adebayo Ajayi"))
+  assert.ok(panel().getAllByText("Joined group", { exact: true }).length > 0)
+  assert.ok(!panel().queryByRole("button", { name: "Mark as joined" }))
+  assert.equal(api.mock.callCount(), 1)
 })
 
 test("admission requires the matching number and removes the entry from the pending filter", async (t) => {
@@ -409,26 +420,33 @@ test("admission requires the matching number and removes the entry from the pend
   assert.ok(within(metric as HTMLElement).getByText("1"))
 })
 
-test("revision conflicts reload the selected entry and ask the operator to review", async (t) => {
-  service(t, (input) =>
-    input.action === "list"
-      ? Response.json(
-          list([{ ...entry, full_name: "Adebayo Updated", revision: 2 }])
-        )
-      : Response.json({ error: "revision_conflict" }, { status: 412 })
-  )
-  dashboard(t)
-  await openEntry()
-  press("Edit details")
-  field("Full name", "Adebayo Local")
-  submitFrom("Full name")
-  await screen.findByText(
-    "This entry changed. Review the refreshed details before trying again."
-  )
-  await within(
-    screen.getByRole("dialog", { name: "Waitlist entry" })
-  ).findByText("Adebayo Updated")
-})
+for (const [error, status, message] of [
+  [
+    "revision_conflict",
+    412,
+    "This entry changed. Review the refreshed details before trying again.",
+  ],
+  ["revision_required", 428, "Review the refreshed entry before trying again."],
+] as const) {
+  test(`${error} reloads the selected entry and asks the operator to review`, async (t) => {
+    service(t, (input) =>
+      input.action === "list"
+        ? Response.json(
+            list([{ ...entry, full_name: "Adebayo Updated", revision: 2 }])
+          )
+        : Response.json({ error }, { status })
+    )
+    dashboard(t)
+    await openEntry()
+    press("Mark as joined")
+    field("Full WhatsApp number", entry.whatsapp_number)
+    submitFrom("Full WhatsApp number")
+    await screen.findByText(message)
+    await within(
+      screen.getByRole("dialog", { name: "Waitlist entry" })
+    ).findByText("Adebayo Updated")
+  })
+}
 
 const flow_id = "F".repeat(43)
 const challenge = {
@@ -448,137 +466,34 @@ const assertion = {
   },
 }
 
-function actionDialog(t: TestContext, action: "edit" | "admit" | "delete") {
+function admissionDialog(t: TestContext) {
   t.after(cleanup)
   const close = t.mock.fn<() => void>()
-  const onUpdated = t.mock.fn<(updated: WaitlistEntry | null) => void>()
+  const onAdmitted = t.mock.fn<(updated: WaitlistEntry) => void>()
   const onStale = t.mock.fn<(code: string) => void>()
   render(
-    <WaitlistActionDialog
-      action={action}
+    <WaitlistAdmissionDialog
       entry={entry}
       close={close}
-      onUpdated={onUpdated}
+      onAdmitted={onAdmitted}
       onStale={onStale}
     />
   )
-  return { close, onUpdated, onStale }
+  return { close, onAdmitted, onStale }
 }
-
-test("editing an unchanged entry returns without a write and allows escape or cancellation", async (t) => {
-  const api = service(t, () => {
-    throw Error("unexpected write")
-  })
-  const { close } = actionDialog(t, "edit")
-  submitFrom("Full name")
-  await waitFor(() => assert.equal(close.mock.callCount(), 1))
-  assert.equal(api.mock.callCount(), 0)
-  press("Cancel")
-  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
-  assert.equal(close.mock.callCount(), 3)
-})
-
-test("the delete workflow uses password then authenticator before updating the table", async (t) => {
-  service(t, (input) => {
-    if (input.action === "list") return Response.json(list([joined]))
-    if (input.action === "start_delete") {
-      assert.equal(input.method, "password_totp")
-      return Response.json({ step: "password", flow_id })
-    }
-    assert.equal(input.action, "confirm_delete")
-    if (input.answer.step === "password") {
-      assert.deepEqual(input.answer, {
-        step: "password",
-        password: "local-password",
-        flow_id,
-      })
-      return Response.json({ step: "totp", flow_id })
-    }
-    assert.deepEqual(input.answer, { step: "totp", code: "123456", flow_id })
-    return Response.json({ deleted: true })
-  })
-  dashboard(t)
-  await openEntry()
-  press("Delete entry")
-  press("Use password + authenticator")
-  await screen.findByLabelText("Password")
-  field("Password", "local-password")
-  submitFrom("Password")
-  await screen.findByLabelText("Authenticator code")
-  field("Authenticator code", "123456")
-  submitFrom("Authenticator code")
-  await screen.findByText("Waitlist entry deleted.")
-  await waitFor(() =>
-    assert.ok(!screen.queryByRole("button", { name: "View Adebayo Ajayi" }))
-  )
-})
-
-test("passkey deletion posts the assertion and handles a cancelled prompt", async (t) => {
-  class Credential {
-    static parseRequestOptionsFromJSON(options: object) {
-      return options
-    }
-    toJSON() {
-      return assertion
-    }
-  }
-  const previous = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "PublicKeyCredential"
-  )
-  Object.defineProperty(globalThis, "PublicKeyCredential", {
-    configurable: true,
-    value: Credential,
-  })
-  t.after(() => {
-    if (previous)
-      Object.defineProperty(globalThis, "PublicKeyCredential", previous)
-    else Reflect.deleteProperty(globalThis, "PublicKeyCredential")
-  })
-  let cancelled = true
-  Object.defineProperty(navigator, "credentials", {
-    configurable: true,
-    value: {
-      get: async () => {
-        if (cancelled) throw new DOMException("Cancel", "NotAllowedError")
-        return new Credential()
-      },
-    },
-  })
-  t.after(() => Reflect.deleteProperty(navigator, "credentials"))
-  const api = service(t, (input) => {
-    if (input.action === "start_delete") return Response.json(challenge)
-    assert.deepEqual(input, {
-      action: "confirm_delete",
-      id: entry.id,
-      revision: 1,
-      answer: { step: "passkey", flow_id, credential: assertion },
-    })
-    return Response.json({ deleted: true })
-  })
-  const { onUpdated } = actionDialog(t, "delete")
-  press("Verify with passkey")
-  await screen.findByText(/cancelled or timed out/)
-  assert.equal(api.mock.callCount(), 1)
-  cancelled = false
-  press("Verify with passkey")
-  await waitFor(() =>
-    assert.deepEqual(onUpdated.mock.calls[0]?.arguments, [null])
-  )
-})
 
 test("busy submissions stay protected from duplicate submits and dismissal, then surface reauthentication", async (t) => {
   const reply = pendingResponse()
   const api = service(t, () => reply.promise)
-  const { close } = actionDialog(t, "edit")
-  field("Wellness goal", "Walk daily")
-  submitFrom("Wellness goal")
+  const { close, onStale } = admissionDialog(t)
+  field("Full WhatsApp number", entry.whatsapp_number)
+  submitFrom("Full WhatsApp number")
   assert.ok(
     screen
       .getByRole("button", { name: "Please wait…" })
       .hasAttribute("disabled")
   )
-  submitFrom("Wellness goal")
+  submitFrom("Full WhatsApp number")
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
   assert.equal(api.mock.callCount(), 1)
   assert.equal(close.mock.callCount(), 0)
@@ -587,17 +502,14 @@ test("busy submissions stay protected from duplicate submits and dismissal, then
       Response.json({ error: "reauthentication_required" }, { status: 403 })
     )
   )
-  assert.equal(
-    screen.getByRole("link", { name: "Sign in" }).getAttribute("href"),
-    "/signin"
-  )
+  assert.equal(onStale.mock.calls[0]?.arguments[0], "reauthentication_required")
 })
 
 test("a missing entry dismisses the action through the stale-entry path", async (t) => {
   service(t, () => Response.json({ error: "not_found" }, { status: 404 }))
-  const { onStale } = actionDialog(t, "edit")
-  field("Full name", "Adebayo Bello")
-  submitFrom("Full name")
+  const { onStale } = admissionDialog(t)
+  field("Full WhatsApp number", entry.whatsapp_number)
+  submitFrom("Full WhatsApp number")
   await waitFor(() =>
     assert.deepEqual(onStale.mock.calls[0]?.arguments, ["not_found"])
   )
@@ -657,31 +569,21 @@ test("pagination accepts only one request while the status and cursor change are
   assert.equal(api.mock.callCount(), 1)
 })
 
-test("a delete cannot be submitted before choosing a verification method", async (t) => {
-  const api = service(t, () => {
-    throw Error("unexpected write")
-  })
-  actionDialog(t, "delete")
-  const form = screen
-    .getByRole("dialog", { name: "Delete entry" })
-    .querySelector("form")
-  assert.ok(form)
-  await act(async () => {
-    fireEvent.submit(form)
-  })
-  assert.equal(api.mock.callCount(), 0)
-})
-
 test("cancelling an action in the dashboard keeps the entry selected without a write", async (t) => {
   const api = service(t, () => {
     throw Error("unexpected write")
   })
   dashboard(t)
   await openEntry()
-  press("Edit details")
-  assert.ok(screen.getByRole("dialog", { name: "Edit details" }))
+  press("Mark as joined")
+  assert.ok(screen.getByRole("dialog", { name: "Mark as joined" }))
   press("Cancel")
-  assert.ok(!screen.queryByRole("dialog", { name: "Edit details" }))
+  assert.ok(!screen.queryByRole("dialog", { name: "Mark as joined" }))
+  press("Mark as joined")
+  fireEvent.keyDown(screen.getByRole("dialog", { name: "Mark as joined" }), {
+    key: "Escape",
+  })
+  assert.ok(!screen.queryByRole("dialog", { name: "Mark as joined" }))
   assert.ok(panel().getByText("Adebayo Ajayi"))
   assert.equal(api.mock.callCount(), 0)
 })
@@ -711,7 +613,20 @@ test("an entry opens in a separate sheet with its full number and record details
   assert.ok(!screen.queryByRole("dialog", { name: "Waitlist entry" }))
   press("View Adebayo Ajayi")
   const sheet = await screen.findByRole("dialog", { name: "Waitlist entry" })
-  assert.ok(sheet.closest('[data-slot="sheet-overlay"]'))
+  const overlay = sheet.closest('[data-slot="sheet-overlay"]')
+  assert.ok(overlay?.classList.contains("bg-transparent"))
+  assert.ok(sheet.classList.contains("font-sans"))
+  for (const name of ["Waitlist entry", "History"]) {
+    assert.ok(
+      within(sheet)
+        .getByRole("heading", { name })
+        .classList.contains("font-heading")
+    )
+  }
+  assert.ok(within(sheet).getByRole("button", { name: "Mark as joined" }))
+  assert.ok(
+    !within(sheet).queryByRole("button", { name: /Edit details|Delete entry/ })
+  )
   assert.ok(!table.contains(sheet))
   for (const detail of [
     entry.whatsapp_number,
@@ -755,8 +670,25 @@ test("a pending entry offers admission when older Core omits capabilities and Co
     return Response.json({ error: "forbidden" }, { status: 403 })
   })
   dashboard(t, { viewer: { ...reader, admit: null } })
+  const find = screen.getByRole("button", { name: "Find" })
   await openEntry()
+  const admit = panel().getByRole("button", { name: "Mark as joined" })
+  const styleClasses = (button: HTMLElement) =>
+    [...button.classList].filter(
+      (name) => name !== "w-full" && name !== "md:w-auto"
+    )
+  assert.deepEqual(styleClasses(admit), styleClasses(find))
+  assert.ok(admit.classList.contains("hover:bg-wefit-coral"))
+  assert.ok(admit.classList.contains("focus:bg-wefit-coral"))
+  assert.ok(admit.classList.contains("duration-240"))
+  assert.equal(admit.getAttribute("type"), "button")
   press("Mark as joined")
+  const confirmation = screen.getByRole("dialog", { name: "Mark as joined" })
+  const confirm = within(confirmation).getByRole("button", {
+    name: "Mark as joined",
+  })
+  assert.deepEqual(styleClasses(confirm), styleClasses(find))
+  assert.equal(confirm.getAttribute("type"), "submit")
   assert.equal(api.mock.callCount(), 0)
   field("Full WhatsApp number", entry.whatsapp_number)
   submitFrom("Full WhatsApp number")
@@ -781,7 +713,7 @@ test("a complete waitlist produces real counts when Overview is unavailable", as
     assert.ok(card)
     assert.ok(within(card as HTMLElement).getByText(value))
   }
-  expectCard("Retained joins today", "1")
+  expectCard("Joined today", "1")
   expectCard("Total waitlist", "2")
   expectCard("Joined group", "1")
   press("Joined group")
@@ -807,5 +739,334 @@ test("an incomplete list does not pretend to supply dashboard totals", (t) => {
   dashboard(t, { page: list([entry, joined], "more"), stats: null })
   const cards = screen.getByRole("group", { name: "Waitlist metrics" })
   assert.equal(within(cards).getAllByLabelText("Unavailable").length, 3)
-  assert.ok(!within(cards).queryByText("Retained joins today"))
+  const today = within(cards)
+    .getByText("Joined today")
+    .closest('[data-slot="card"]')
+  assert.ok(today)
+  assert.ok(within(today as HTMLElement).getByLabelText("Unavailable"))
 })
+
+test("a stale dashboard opens a blocking MFA dialog and keeps background controls inert", async (t) => {
+  const { ReauthenticationProvider } =
+    await import("../components/auth/reauthentication")
+  const { SignOutButton, SignOutProvider } =
+    await import("../components/overview/signout-button")
+  const { Button } = await import("@workspace/ui/components/button")
+  t.after(cleanup)
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ methods: ["passkey", "totp"] })
+  )
+  render(
+    <SignOutProvider>
+      <ReauthenticationProvider required>
+        <Button>Background action</Button>
+        <SignOutButton />
+      </ReauthenticationProvider>
+    </SignOutProvider>
+  )
+  const modal = await screen.findByRole("dialog", {
+    name: "Verify your identity",
+  })
+  await within(modal).findByRole("button", { name: "Use passkey" })
+  assert.ok(within(modal).getByRole("button", { name: "Authenticator app" }))
+  const signOut = within(modal).getByRole("button", { name: "Sign Out" })
+  const sidebarSignOut = screen
+    .getAllByText("Sign Out")
+    .find((text) => text.closest("[inert]"))
+  assert.ok(sidebarSignOut)
+  assert.ok(signOut.classList.contains("border-wefit-coral/50"))
+  assert.equal(
+    signOut.getAttribute("data-variant"),
+    sidebarSignOut.closest("button")?.getAttribute("data-variant")
+  )
+  assert.ok(
+    modal
+      .closest("[data-slot=dialog-content]")
+      ?.className.includes("ellipse_at_100%_0%")
+  )
+  assert.ok(screen.getByText("Background action").closest("[inert]"))
+  fireEvent.keyDown(modal, { key: "Escape" })
+  assert.ok(screen.getByRole("dialog", { name: "Verify your identity" }))
+  assert.ok(!within(modal).queryByLabelText(/email|password/i))
+})
+
+const { ReauthenticationProvider } =
+  await import("../components/auth/reauthentication")
+const { ReauthenticationSetup } =
+  await import("../components/auth/reauthentication-setup")
+const { SignOutProvider } =
+  await import("../components/overview/signout-button")
+const { requestReauthentication, reauthenticationMessage } =
+  await import("../lib/reauthentication-client")
+const { reauthenticationMethods } =
+  await import("../lib/reauthentication-contract")
+
+function renderReauthentication(required: boolean, children?: React.ReactNode) {
+  return render(
+    <SignOutProvider>
+      <ReauthenticationProvider required={required}>
+        {children}
+      </ReauthenticationProvider>
+    </SignOutProvider>
+  )
+}
+
+function reauthenticationService(
+  t: TestContext,
+  reply: (
+    input: Record<string, unknown>,
+    url: string
+  ) => Response | Promise<Response>
+) {
+  return t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, options: RequestInit) =>
+      reply(JSON.parse(String(options.body)), url)
+  )
+}
+
+for (const source of ["list", "action"] as const) {
+  test(`freshness rejection from a waitlist ${source} opens the modal without replaying the request`, async (t) => {
+    t.after(cleanup)
+    let calls = 0
+    reauthenticationService(t, (input, url) => {
+      if (url === "/api/reauthenticate") return Response.json({ methods: [] })
+      if (source === "action") assert.equal(input.action, "patch")
+      calls++
+      return Response.json(
+        { error: "reauthentication_required" },
+        { status: 403 }
+      )
+    })
+    renderReauthentication(
+      false,
+      <WaitlistDashboard
+        initial={{ page: list([entry]), error: null, asOf: 0 }}
+        permissions={permissions}
+        metrics={undefined}
+      />
+    )
+    if (source === "action") {
+      await openEntry()
+      press("Mark as joined")
+      field("Full WhatsApp number", entry.whatsapp_number)
+      submitFrom("Full WhatsApp number")
+    } else press("Joined group")
+    await screen.findByText(/No reauthentication methods are set up/)
+    assert.equal(calls, 1)
+    assert.ok(!screen.queryByRole("table"))
+    assert.ok(!screen.queryByRole("dialog", { name: "Waitlist entry" }))
+  })
+}
+
+test("the modal retries method discovery and keeps the lock after an incorrect code", async (t) => {
+  t.after(cleanup)
+  let loads = 0
+  let verifies = 0
+  const reload = mock.fn()
+  Object.defineProperty(globalThis, "location", {
+    value: { reload },
+    configurable: true,
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, "location"))
+  const pending = pendingResponse()
+  reauthenticationService(t, (input) => {
+    if (input.action === "methods") {
+      return ++loads === 1
+        ? Response.json({ error: "unavailable" }, { status: 503 })
+        : Response.json({ methods: ["totp"] })
+    }
+    assert.equal(input.action, "verify_totp")
+    if (++verifies === 1) {
+      assert.deepEqual(input, { action: "verify_totp", code: "012345" })
+      return pending.promise
+    }
+    assert.deepEqual(input, { action: "verify_totp", code: "123456" })
+    return Response.json({ result: "reauthenticated" })
+  })
+  renderReauthentication(true)
+  assert.ok(
+    !screen.queryByRole("button", { name: "Retry verification options" })
+  )
+  await screen.findByRole("button", { name: "Authenticator app" })
+  assert.equal(loads, 2)
+  press("Authenticator app")
+  field("Authenticator code", "12")
+  submitFrom("Authenticator code")
+  assert.equal(verifies, 0)
+  field("Authenticator code", "012345")
+  const form = screen.getByLabelText("Authenticator code").closest("form")
+  assert.ok(form)
+  act(() => {
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+  })
+  assert.equal(verifies, 1)
+  await act(() =>
+    pending.resolve(Response.json({ error: "incorrect_code" }, { status: 401 }))
+  )
+  await screen.findByText(/This code didn’t work/)
+  assert.ok(screen.getByRole("dialog", { name: "Verify your identity" }))
+  field("Authenticator code", "123456")
+  submitFrom("Authenticator code")
+  await waitFor(() => assert.equal(reload.mock.callCount(), 1))
+})
+
+test("the modal sends a WebAuthn assertion after a passkey is selected", async (t) => {
+  t.after(cleanup)
+  class Credential {
+    static parseRequestOptionsFromJSON(options: object) {
+      return options
+    }
+    toJSON() {
+      return assertion
+    }
+  }
+  const reload = mock.fn()
+  Object.defineProperty(globalThis, "location", {
+    value: { reload },
+    configurable: true,
+  })
+  Object.defineProperty(globalThis, "PublicKeyCredential", {
+    value: Credential,
+    configurable: true,
+  })
+  const get = mock.fn(async () => new Credential())
+  Object.defineProperty(navigator, "credentials", {
+    value: { get },
+    configurable: true,
+  })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "location")
+    Reflect.deleteProperty(globalThis, "PublicKeyCredential")
+    Reflect.deleteProperty(navigator, "credentials")
+  })
+  let cancelled = true
+  get.mock.mockImplementation(async () => {
+    if (cancelled) throw new DOMException("Cancelled", "NotAllowedError")
+    return new Credential()
+  })
+  reauthenticationService(t, (input) => {
+    if (input.action === "methods")
+      return Response.json({ methods: ["passkey"] })
+    if (input.action === "passkey") return Response.json(challenge)
+    assert.deepEqual(input, {
+      action: "verify_passkey",
+      flow_id,
+      credential: assertion,
+    })
+    return Response.json({ result: "reauthenticated" })
+  })
+  renderReauthentication(true)
+  await screen.findByRole("button", { name: "Use passkey" })
+  press("Use passkey")
+  await screen.findByText(/The passkey prompt did not complete/)
+  assert.equal(reload.mock.callCount(), 0)
+  cancelled = false
+  press("Use passkey")
+  await waitFor(() => assert.equal(reload.mock.callCount(), 1))
+})
+
+test("profile authenticator setup handles rejected and confirmed codes and hides the seed after setup", async (t) => {
+  t.after(cleanup)
+  reauthenticationService(t, (input) => {
+    if (input.action === "methods")
+      return Response.json({ methods: ["passkey"] })
+    if (input.action === "setup_totp")
+      return Response.json({ secret: "A".repeat(32) })
+    assert.equal(input.action, "confirm_totp")
+    return input.code === "123456"
+      ? Response.json({ result: "enabled" })
+      : Response.json({ error: "incorrect_code" }, { status: 401 })
+  })
+  render(<ReauthenticationSetup email="staff@example.com" />)
+  await screen.findByRole("button", { name: "Set up authenticator" })
+  press("Set up authenticator")
+  await screen.findByText("A".repeat(32))
+  press("Cancel setup")
+  assert.ok(!screen.queryByText("A".repeat(32)))
+  press("Set up authenticator")
+  await screen.findByLabelText("Authenticator code")
+  field("Authenticator code", "123457")
+  submitFrom("Authenticator code")
+  await screen.findByText(/This code didn’t work/)
+  field("Authenticator code", "123456")
+  submitFrom("Authenticator code")
+  await screen.findByText(/Authenticator app is ready/)
+  assert.ok(!screen.queryByText("A".repeat(32)))
+})
+
+test("profile setup shows when enrollment status could not be read", async (t) => {
+  t.after(cleanup)
+  reauthenticationService(t, () => Response.json({}, { status: 503 }))
+  render(<ReauthenticationSetup email="staff@example.com" />)
+  await screen.findByText(/Couldn’t check authenticator setup/)
+  assert.ok(!screen.queryByRole("button", { name: "Set up authenticator" }))
+})
+
+test("the reauthentication client handles missing refusal codes and invalid responses", async (t) => {
+  let response = Response.json({}, { status: 502 })
+  reauthenticationService(t, () => response.clone())
+  const methods = () =>
+    requestReauthentication({ action: "methods" }, reauthenticationMethods)
+  await assert.rejects(methods, {
+    message: "Verification is currently unavailable. Try again.",
+  })
+  response = Response.json({ methods: ["unsupported"] })
+  await assert.rejects(methods, (error) => {
+    assert.equal(
+      reauthenticationMessage(error),
+      "Verification is currently unavailable. Try again."
+    )
+    return true
+  })
+})
+
+for (const status of [200, 503]) {
+  test(`method discovery ignores a late ${status} reply after unmount`, async (t) => {
+    const response = pendingResponse()
+    const fetcher = reauthenticationService(t, () => response.promise)
+    const view = renderReauthentication(true)
+    view.unmount()
+    assert.equal(fetcher.mock.calls[0]?.arguments[1]?.signal?.aborted, true)
+    await act(() =>
+      response.resolve(
+        Response.json(
+          status === 200 ? { methods: ["passkey"] } : { error: "unavailable" },
+          { status }
+        )
+      )
+    )
+    assert.ok(!screen.queryByRole("dialog"))
+  })
+}
+
+test("a fully expired session still offers sign-in from a waitlist action", async (t) => {
+  service(t, () => Response.json({ error: "session_expired" }, { status: 401 }))
+  admissionDialog(t)
+  field("Full WhatsApp number", entry.whatsapp_number)
+  submitFrom("Full WhatsApp number")
+  const signIn = await screen.findByRole("link", { name: "Sign in" })
+  assert.equal(signIn.getAttribute("href"), "/signin")
+})
+
+for (const status of [401, 503]) {
+  test(`MFA discovery keeps the modal locked and offers Sign Out after a ${status} response`, async (t) => {
+    t.after(cleanup)
+    const requests = reauthenticationService(t, () =>
+      Response.json(
+        { error: status === 401 ? "session_expired" : "unavailable" },
+        { status }
+      )
+    )
+    renderReauthentication(true)
+    const dialog = await screen.findByRole("dialog", {
+      name: "Verify your identity",
+    })
+    await within(dialog).findByRole("alert")
+    assert.ok(within(dialog).getByRole("button", { name: "Sign Out" }))
+    assert.equal(within(dialog).getAllByRole("button").length, 1)
+    assert.equal(requests.mock.callCount(), status === 401 ? 1 : 2)
+  })
+}

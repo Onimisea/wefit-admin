@@ -122,7 +122,7 @@ test("the sidebar owns one looping glow tween and releases it on unmount", (t) =
   assert.deepEqual(glowTweens(), [])
 })
 
-test("the account menu shows the email initial and only Profile and Sign Out", async (t) => {
+test("the account menu shows the email initial with Profile disabled and Sign Out enabled", async (t) => {
   t.after(cleanup)
   render(<OverviewToolbar {...viewer} notifications={undefined} />)
   const trigger = screen.getByRole("button", { name: "Account menu" })
@@ -139,11 +139,15 @@ test("the account menu shows the email initial and only Profile and Sign Out", a
   const account = within(
     await screen.findByRole("menu", { name: "Account menu" })
   )
-  assert.equal(
-    account.getByRole("menuitem", { name: "Profile" }).getAttribute("href"),
-    "/profile"
+  const profile = account.getByRole("menuitem", { name: "Profile" })
+  assert.equal(profile.getAttribute("aria-disabled"), "true")
+  assert.equal(profile.getAttribute("href"), null)
+  assert.notEqual(
+    account
+      .getByRole("menuitem", { name: "Sign Out" })
+      .getAttribute("aria-disabled"),
+    "true"
   )
-  assert.ok(account.getByRole("menuitem", { name: "Sign Out" }))
   assert.equal(account.getAllByRole("menuitem").length, 2)
 })
 
@@ -304,7 +308,7 @@ for (const [result, shouldRedirect] of [
   })
 }
 
-test("the Waitlist uses a compact sidebar on narrow screens and retains its toggle", (t) => {
+test("the shared sidebar starts compact on narrow screens and retains its toggle", (t) => {
   t.after(cleanup)
   const previous = dom.window.matchMedia
   t.after(() => {
@@ -321,9 +325,51 @@ test("the Waitlist uses a compact sidebar on narrow screens and retains its togg
         callback(new dom.window.Event("change"))
     },
   })
-  render(<OverviewSidebar compactOnMobile>Waitlist navigation</OverviewSidebar>)
+  render(<OverviewSidebar>Admin navigation</OverviewSidebar>)
   const toggle = screen.getByRole("button", { name: "Toggle sidebar" })
   assert.equal(toggle.getAttribute("aria-expanded"), "false")
   fireEvent.click(toggle)
   assert.equal(toggle.getAttribute("aria-expanded"), "true")
+})
+
+test("crossing 1024 pixels resets the sidebar to the viewport default", (t) => {
+  t.after(cleanup)
+  const previous = dom.window.matchMedia
+  t.after(() => {
+    dom.window.matchMedia = previous
+  })
+  const changes = new dom.window.EventTarget()
+  let width = 1024
+  dom.window.matchMedia = (query) => {
+    const media = previous(query)
+    if (query !== "(width < 64rem)") return media
+    return {
+      ...media,
+      matches: width < 1024,
+      addEventListener: changes.addEventListener.bind(changes),
+      removeEventListener: changes.removeEventListener.bind(changes),
+    }
+  }
+  function resize(nextWidth: number) {
+    width = nextWidth
+    act(() => {
+      changes.dispatchEvent(new dom.window.Event("change"))
+    })
+  }
+
+  render(<OverviewSidebar>Admin navigation</OverviewSidebar>)
+  const toggle = screen.getByRole("button", { name: "Toggle sidebar" })
+  const expanded = () => toggle.getAttribute("aria-expanded")
+  assert.equal(expanded(), "true")
+  fireEvent.click(toggle)
+  fireEvent.click(toggle)
+  resize(1023)
+  assert.equal(expanded(), "false")
+  fireEvent.click(toggle)
+  resize(800)
+  assert.equal(expanded(), "true")
+  resize(1024)
+  assert.equal(expanded(), "true")
+  resize(1023)
+  assert.equal(expanded(), "false")
 })

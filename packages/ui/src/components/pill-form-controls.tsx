@@ -3,7 +3,6 @@
 import { Button } from "@workspace/ui/components/button"
 import {
   pillActionClassName,
-  primaryActionColors,
   textActionColors,
   useInteractionMotion,
 } from "@workspace/ui/lib/interaction-motion"
@@ -24,25 +23,33 @@ export const pillFieldLabelClassName =
 
 export const pillSubmitClassName = cn(
   pillActionClassName,
-  "border-0 no-underline [box-shadow:none]!"
+  "border-0 bg-wefit-lime text-wefit-ink no-underline [box-shadow:none]!",
+  "transition-colors duration-240 ease-[cubic-bezier(0.25,0.1,0.35,1)] motion-reduce:transition-none",
+  "hover:bg-wefit-coral hover:text-wefit-white focus:bg-wefit-coral focus:text-wefit-white",
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wefit-white active:bg-wefit-coral active:text-wefit-white"
 )
 
-export function PillFormSubmit({
+export function PillPrimaryAction({
   className,
+  type = "button",
   ...props
 }: Pick<
   ComponentProps<typeof Button>,
-  "className" | "children" | "isDisabled" | "isPending"
+  "className" | "children" | "isDisabled" | "isPending" | "onPress" | "type"
 >) {
-  const actionMotion = useInteractionMotion(primaryActionColors)
   return (
-    <MotionButton
-      {...actionMotion}
+    <Button
       {...props}
-      type="submit"
+      type={type}
       className={cn(pillSubmitClassName, className)}
     />
   )
+}
+
+export function PillFormSubmit(
+  props: Omit<ComponentProps<typeof PillPrimaryAction>, "onPress" | "type">
+) {
+  return <PillPrimaryAction {...props} type="submit" />
 }
 
 export function PillFormTextAction({

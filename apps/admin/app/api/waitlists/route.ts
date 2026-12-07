@@ -18,10 +18,15 @@ export async function POST(request: Request) {
   if (!handle.success) return json({ error: "session_expired" }, 401)
 
   try {
-    return json(
-      await runWaitlistRequest(handle.data, input.data, request.signal),
-      200
+    const result = await runWaitlistRequest(
+      handle.data,
+      input.data,
+      request.signal
     )
+    const response = json(result, 200)
+    if ("revision" in result)
+      response.headers.set("ETag", `"${result.revision}"`)
+    return response
   } catch (error) {
     const { code, status, retryAfter } = waitlistError(error)
     return json({ error: code }, status, retryAfter)

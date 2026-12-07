@@ -17,18 +17,16 @@ import { useGlowRipple } from "./use-glow-ripple"
 const MotionSidebar = motion.create(Card)
 const MotionLogo = motion.create(Group)
 
-export function OverviewSidebar({
-  children,
-  compactOnMobile = false,
-}: {
-  children: ReactNode
-  compactOnMobile?: boolean
-}) {
+export function OverviewSidebar({ children }: { children: ReactNode }) {
   const sidebar = useGlowRipple()
-  const compactWidth = useMediaPreference("(width < 48rem)")
+  const compactWidth = useMediaPreference("(width < 64rem)")
   const reducedMotion = useMediaPreference("(prefers-reduced-motion: reduce)")
-  const [expandedOverride, setExpandedOverride] = useState<boolean>()
-  const expanded = expandedOverride ?? !(compactOnMobile && compactWidth)
+  const [override, setOverride] = useState<{
+    compact: boolean
+    expanded: boolean
+  }>()
+  if (override && override.compact !== compactWidth) setOverride(undefined)
+  const expanded = override?.expanded ?? !compactWidth
   const duration = interactionDuration(reducedMotion)
 
   return (
@@ -41,7 +39,7 @@ export function OverviewSidebar({
         initial={false}
         animate={expanded ? "expanded" : "collapsed"}
         variants={{
-          expanded: { width: compactOnMobile ? 230 : 250 },
+          expanded: { width: 250 },
           collapsed: { width: 80 },
         }}
         className={cn(
@@ -50,27 +48,23 @@ export function OverviewSidebar({
           "before:pointer-events-none before:absolute before:inset-0 before:-z-10",
           "before:bg-[radial-gradient(ellipse_105%_19%_at_72%_55%,#62e492b3,#20a75e8f_24%,#06684255_48%,transparent)]",
           "before:[mask-image:radial-gradient(ellipse_194%_calc(46%_+_var(--glow-height-offset,0%))_at_-101%_calc(83%_+_var(--glow-center-offset,0%)),transparent_90%,#0002_96%,#0004_99.4%,#000b_100%,#0005_101.1%,#0003_105%,#0001_113%,transparent_121%)]",
-          compactOnMobile && "w-[230px]",
-          compactOnMobile && expandedOverride === undefined && "max-md:max-w-20"
+          override === undefined && "max-lg:max-w-20"
         )}
       >
         <Button
           aria-label="Toggle sidebar"
           aria-controls="overview-sidebar"
           aria-expanded={expanded}
-          onPress={() => setExpandedOverride(!expanded)}
+          onPress={() =>
+            setOverride({ compact: compactWidth, expanded: !expanded })
+          }
           size="icon"
           variant="ghost"
           className="focus-visible:wefit-focus! absolute top-3 left-[calc(100%+4px)] z-10 size-11 transition-none xl:top-4 xl:left-[calc(100%+12px)]"
         >
           <PanelLeft aria-hidden="true" className="size-5" />
         </Button>
-        <Group
-          className={cn(
-            "flex min-h-0 flex-1 flex-col gap-[2.1rem] overflow-x-hidden overflow-y-auto px-[0.9rem] pt-4 pb-[2.875rem]",
-            compactOnMobile && "gap-5 pb-[3.55rem]"
-          )}
-        >
+        <Group className="flex min-h-0 flex-1 flex-col gap-[2.1rem] overflow-x-hidden overflow-y-auto px-[0.9rem] pt-4 pb-[2.875rem]">
           <Group className="relative h-[5.7rem] shrink-0">
             <MotionLogo
               aria-hidden={!expanded}

@@ -1,5 +1,5 @@
-import { Card } from "./card"
-import { Separator } from "./separator"
+import { Card } from "@workspace/ui/components/card"
+import { Separator } from "@workspace/ui/components/separator"
 import { cn } from "@workspace/ui/lib/utils"
 
 const waveBackground =

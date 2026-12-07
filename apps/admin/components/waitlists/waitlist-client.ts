@@ -34,7 +34,8 @@ export async function sendWaitlistRequest<T>(
 const unavailable = "The waitlist is currently unavailable. Try again shortly."
 const messages: Record<string, string> = {
   forbidden: "You don’t have access to this waitlist operation.",
-  reauthentication_required: "Sign in again to continue using the waitlist.",
+  reauthentication_required:
+    "Verify your identity to continue using the waitlist.",
   session_expired: "Your session expired. Sign in again to continue.",
   not_found: "This entry is no longer available.",
   incorrect_password: "That password didn’t match.",
@@ -45,6 +46,7 @@ const messages: Record<string, string> = {
   invalid_request: "Check the information you entered and try again.",
   revision_conflict:
     "This entry changed. Review the refreshed details before trying again.",
+  revision_required: "Review the refreshed entry before trying again.",
   unavailable,
 }
 

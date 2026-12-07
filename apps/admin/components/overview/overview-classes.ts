@@ -8,3 +8,6 @@ export const panelHeaderClassName =
   "flex flex-wrap items-center justify-between gap-x-[0.8rem] gap-y-[0.65rem]"
 
 export const emptyClassName = "py-[0.9rem] text-wefit-text-secondary"
+
+export const glowingPanelBackground =
+  "bg-[radial-gradient(ellipse_at_100%_0%,#e87659_0%,#c06b5355_10%,transparent_27%),radial-gradient(ellipse_at_0%_0%,#629261aa,transparent_31%),linear-gradient(148deg,#0a3429,#062a23_60%,#0b3026)]"

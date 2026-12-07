@@ -32,19 +32,25 @@ export default async function Page({
     getAdminViewer(handle),
   ])
   const { waitlist, members } = data ?? {}
+  const unavailable = data === null
 
   return (
-    <OverviewShell data={data} viewer={viewer}>
-      {!waitlist && !members ? (
+    <OverviewShell
+      title="Overview"
+      subtitle="Track signups, subscriptions, and member growth at a glance."
+      activeHref="/"
+      data={data}
+      viewer={viewer}
+      realtime
+    >
+      {data && !waitlist && !members ? (
         <Card className={panelClassName}>
           <Text
             elementType="p"
             role="status"
             className="text-wefit-text-secondary"
           >
-            {data
-              ? "No overview data is available for your role."
-              : "Overview data is currently unavailable."}
+            No overview data is available for your role.
           </Text>
         </Card>
       ) : (
@@ -55,31 +61,37 @@ export default async function Page({
               "lg:flex-row lg:*:flex-1 xl:gap-[1.65rem] lg:[&>:nth-child(2)]:grow-[1.56]"
             )}
           >
-            {waitlist && (
+            {(waitlist || unavailable) && (
               <OverviewMetrics
                 group="waitlist"
                 metrics={[
                   {
                     label: "Daily waitlist joins",
-                    metric: waitlist.daily_joins,
+                    metric: waitlist?.daily_joins ?? null,
                   },
-                  { label: "Total waitlist", metric: waitlist.total },
+                  { label: "Total waitlist", metric: waitlist?.total ?? null },
                 ]}
               />
             )}
-            {members && (
+            {(members || unavailable) && (
               <OverviewMetrics
                 group="members"
                 metrics={[
-                  { label: "Daily signups", metric: members.daily_signups },
-                  { label: "Total signups", metric: members.total_signups },
+                  {
+                    label: "Daily signups",
+                    metric: members?.daily_signups ?? null,
+                  },
+                  {
+                    label: "Total signups",
+                    metric: members?.total_signups ?? null,
+                  },
                   {
                     label: "Daily subscriptions",
-                    metric: members.daily_subscriptions,
+                    metric: members?.daily_subscriptions ?? null,
                   },
                   {
                     label: "Subscribed members",
-                    metric: members.subscribed_members,
+                    metric: members?.subscribed_members ?? null,
                   },
                 ]}
               />
@@ -92,22 +104,22 @@ export default async function Page({
               "xl:[&>:nth-child(2)]:grow-[1.026]"
             )}
           >
-            {waitlist && (
+            {(waitlist || unavailable) && (
               <OverviewTrend
                 group="waitlist_period"
-                trend={waitlist.trend}
+                trend={waitlist?.trend}
                 periods={periods}
               />
             )}
-            {members && (
+            {(members || unavailable) && (
               <OverviewTrend
                 group="members_period"
-                trend={members.trend}
+                trend={members?.trend}
                 periods={periods}
               />
             )}
           </Card>
-          {(waitlist?.recent || members?.recent) && (
+          {(waitlist?.recent || members?.recent || unavailable) && (
             <Card
               className={cn(
                 sectionRow,
@@ -115,11 +127,11 @@ export default async function Page({
                 "xl:[&>:nth-child(2)]:grow-[1.058]"
               )}
             >
-              {waitlist?.recent && (
-                <OverviewRecent group="waitlist" rows={waitlist.recent} />
+              {(waitlist?.recent || unavailable) && (
+                <OverviewRecent group="waitlist" rows={waitlist?.recent} />
               )}
-              {members?.recent && (
-                <OverviewRecent group="members" rows={members.recent} />
+              {(members?.recent || unavailable) && (
+                <OverviewRecent group="members" rows={members?.recent} />
               )}
             </Card>
           )}

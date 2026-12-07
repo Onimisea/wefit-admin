@@ -2,6 +2,7 @@
 
 import { Button } from "@workspace/ui/components/button"
 import { DropdownMenuItem } from "@workspace/ui/components/dropdown-menu"
+import { cn } from "@workspace/ui/lib/utils"
 import { LogOut } from "lucide-react"
 import {
   createContext,
@@ -52,8 +53,9 @@ export function SignOutProvider({ children }: { children: ReactNode }) {
 }
 
 export function SignOutButton({
-  variant = "sidebar",
-}: { variant?: "sidebar" | "menu" } = {}) {
+  variant = "button",
+  className,
+}: { variant?: "button" | "menu"; className?: string } = {}) {
   const context = useContext(SignOutContext)
   if (!context) throw new Error("SignOutButton requires a SignOutProvider")
   const { pending, signOut } = context
@@ -79,7 +81,10 @@ export function SignOutButton({
       variant="outline"
       onPress={activate}
       isPending={pending}
-      className="mx-auto mt-auto min-h-12 w-[clamp(3rem,calc(100cqw-3.5rem),12rem)] justify-start gap-4 overflow-hidden rounded-full border border-wefit-coral/50 bg-[linear-gradient(100deg,#301c1988,#67352966)] pr-0 pl-[clamp(0.75rem,calc((100cqw-5rem)/3),1.85rem)] text-base text-[#ff947c] transition-none [&_svg]:size-6"
+      className={cn(
+        "mx-auto mt-auto min-h-12 w-[clamp(3rem,calc(100cqw-3.5rem),12rem)] justify-start gap-4 overflow-hidden rounded-full border border-wefit-coral/50 bg-[linear-gradient(100deg,#301c1988,#67352966)] pr-0 pl-[clamp(0.75rem,calc((100cqw-5rem)/3),1.85rem)] text-base text-[#ff947c] transition-none [&_svg]:size-6",
+        className
+      )}
     >
       {icon}
       <OverviewSidebarLabel>{label}</OverviewSidebarLabel>

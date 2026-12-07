@@ -9,6 +9,10 @@ import {
 
 export const waitlistStatus = z.enum(["confirmed", "joined_group"])
 export type WaitlistStatus = z.infer<typeof waitlistStatus>
+export const waitlistStatusLabel = {
+  confirmed: "Awaiting group",
+  joined_group: "Joined group",
+} satisfies Record<WaitlistStatus, string>
 export const waitlistPageSize = 20
 
 const id = z.uuidv7()
@@ -45,18 +49,15 @@ export const waitlistListInput = z.strictObject({
 export const waitlistPatchInput = z.strictObject({
   id,
   revision,
-  change: z.union([
-    z.strictObject({ status: z.literal("joined_group") }),
-    z
-      .strictObject({
-        full_name: z.string().trim().min(1).max(256).optional(),
-        wellness_goal: z.string().trim().min(1).max(2048).optional(),
-      })
-      .refine(
-        (change) =>
-          change.full_name !== undefined || change.wellness_goal !== undefined
-      ),
-  ]),
+  change: z
+    .strictObject({
+      status: z.literal("joined_group").optional(),
+      full_name: z.string().min(1).max(256).optional(),
+      wellness_goal: z.string().min(1).max(2048).optional(),
+    })
+    .refine((change) =>
+      Object.values(change).some((value) => value !== undefined)
+    ),
 })
 
 export const waitlistStepUp = z.discriminatedUnion("step", [
@@ -94,14 +95,25 @@ export type WaitlistPage = z.infer<typeof waitlistPage>
 export type WaitlistListInput = z.infer<typeof waitlistListInput>
 export type WaitlistRequest = z.infer<typeof waitlistRequest>
 
-export function matchesWaitlistContact(
-  entry: Pick<WaitlistEntry, "email" | "whatsapp_number">,
+export function matchesWaitlistEntry(
+  entry: Pick<
+    WaitlistEntry,
+    "full_name" | "whatsapp_number" | "wellness_goal" | "status"
+  >,
   value: string
 ) {
-  const contact = value.trim()
+  const term = value.trim().toLowerCase()
+  if (!term) return false
+
+  const number = term.replace(/[ -]/g, "")
   return (
-    entry.email.toLowerCase() === contact.toLowerCase() ||
-    entry.whatsapp_number === contact.replace(/[ -]/g, "")
+    [
+      entry.full_name,
+      entry.wellness_goal,
+      entry.status,
+      waitlistStatusLabel[entry.status],
+    ].some((field) => field.toLowerCase().includes(term)) ||
+    (number.length > 0 && entry.whatsapp_number.includes(number))
   )
 }
 

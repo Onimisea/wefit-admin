@@ -15,14 +15,10 @@ import { CalendarDays } from "lucide-react"
 import { Group, Text } from "@/components/overview/overview-aria"
 import {
   formatWaitlistDate,
+  waitlistStatusLabel,
   type WaitlistEntry,
   type WaitlistStatus,
 } from "@/lib/waitlist-contract"
-
-export const waitlistStatusLabel = {
-  confirmed: "Awaiting group",
-  joined_group: "Joined group",
-} satisfies Record<WaitlistStatus, string>
 
 export function WaitlistStatusBadge({
   status,

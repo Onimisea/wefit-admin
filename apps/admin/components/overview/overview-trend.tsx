@@ -30,7 +30,7 @@ export function OverviewTrend({
   periods: selected,
 }: {
   group: keyof OverviewPeriods
-  trend: OverviewPoint[]
+  trend: OverviewPoint[] | undefined
   periods: OverviewPeriods
 }) {
   const waitlist = group === "waitlist_period"
@@ -64,7 +64,7 @@ export function OverviewTrend({
           ))}
         </Group>
       </Group>
-      {trend.length > 0 ? (
+      {trend?.length ? (
         <TrendChart
           data={trend}
           period={selected[group]}
@@ -72,8 +72,12 @@ export function OverviewTrend({
           title={title}
         />
       ) : (
-        <Text elementType="p" className={emptyClassName}>
-          No signups in this period.
+        <Text elementType="p" role="status" className={emptyClassName}>
+          {trend
+            ? "No signups in this period."
+            : waitlist
+              ? "Overview data is currently unavailable."
+              : "Member signup data is currently unavailable."}
         </Text>
       )}
     </Card>

@@ -15,26 +15,30 @@ import { Search } from "lucide-react"
 import { useRef, useState, type FormEvent } from "react"
 import { Form } from "react-aria-components"
 
+import { useReauthentication } from "@/components/auth/reauthentication"
 import { Group, Text } from "@/components/overview/overview-aria"
+import { useRealtimeChange } from "@/components/realtime/realtime-provider"
+import { glowingPanelBackground } from "@/components/overview/overview-classes"
 import type { Overview } from "@/lib/overview-contract"
 import type { WaitlistPermissions } from "@/lib/server/waitlists"
 import {
-  matchesWaitlistContact,
+  matchesWaitlistEntry,
   waitlistPage,
+  waitlistStatusLabel,
   type WaitlistEntry,
   type WaitlistPage,
   type WaitlistStatus,
 } from "@/lib/waitlist-contract"
 
-import { WaitlistActionDialog } from "./waitlist-action-dialog"
+import { WaitlistAdmissionDialog } from "./waitlist-admission-dialog"
 import {
   sendWaitlistRequest,
   waitlistIssue,
   waitlistMessage,
 } from "./waitlist-client"
-import { WaitlistEntryPanel, type EntryAction } from "./waitlist-entry"
+import { WaitlistEntryPanel } from "./waitlist-entry"
 import { WaitlistMetrics, waitlistNumbers } from "./waitlist-metrics"
-import { WaitlistTable, waitlistStatusLabel } from "./waitlist-table"
+import { WaitlistTable } from "./waitlist-table"
 
 const filters = [
   { status: undefined, label: "All" },
@@ -43,6 +47,11 @@ const filters = [
 ] as const
 
 const firstPage = { offset: 0, cursor: undefined }
+const quietFailures = new Set([
+  "forbidden",
+  "session_expired",
+  "reauthentication_required",
+])
 type Position = { offset: number; cursor?: string }
 
 export function WaitlistDashboard({
@@ -54,6 +63,7 @@ export function WaitlistDashboard({
   metrics: Overview["waitlist"]
   permissions: WaitlistPermissions
 }) {
+  const requestReauthentication = useReauthentication()
   const [page, setPage] = useState(initial.page)
   const [unfilteredPage, setUnfilteredPage] = useState(initial.page)
   const [issue, setIssue] = useState(initial.error)
@@ -64,16 +74,15 @@ export function WaitlistDashboard({
   const [query, setQuery] = useState("")
   const [search, setSearch] = useState("")
   const [busy, setBusy] = useState(false)
-  const [action, setAction] = useState<EntryAction>()
+  const [admissionOpen, setAdmissionOpen] = useState(false)
   const [announcement, setAnnouncement] = useState("")
   const requestInProgress = useRef(false)
   const position = positions.at(-1)!
   const items = page?.items ?? []
   const entries = search
-    ? items.filter((entry) => matchesWaitlistContact(entry, search))
+    ? items.filter((entry) => matchesWaitlistEntry(entry, search))
     : items
-  const signIn =
-    issue === "session_expired" || issue === "reauthentication_required"
+  const signIn = issue === "session_expired"
   const total =
     status === "joined_group"
       ? metrics?.joined_group?.value
@@ -84,12 +93,15 @@ export function WaitlistDashboard({
   async function load(
     nextStatus: WaitlistStatus | undefined,
     nextPositions: Position[],
-    preserveSelection = false
+    preserveSelection = false,
+    quiet = false
   ) {
     if (requestInProgress.current) return
     requestInProgress.current = true
-    setBusy(true)
-    setIssue(null)
+    if (!quiet) {
+      setBusy(true)
+      setIssue(null)
+    }
     try {
       const result = await sendWaitlistRequest(
         {
@@ -103,8 +115,10 @@ export function WaitlistDashboard({
       if (!nextStatus && nextPositions.length === 1) setUnfilteredPage(result)
       setStatus(nextStatus)
       setPositions(nextPositions)
-      setSearch("")
-      setQuery("")
+      if (!quiet) {
+        setSearch("")
+        setQuery("")
+      }
       setSelected((entry) =>
         preserveSelection
           ? result.items.find((row) => row.id === entry?.id)
@@ -112,6 +126,9 @@ export function WaitlistDashboard({
       )
     } catch (error) {
       const code = waitlistIssue(error)
+      // A refresh the user did not ask for only speaks up when they must sign in or verify.
+      if (quiet && !quietFailures.has(code)) return
+      if (code === "reauthentication_required") requestReauthentication?.()
       setIssue(
         code === "invalid_request" && nextPositions.length > 1
           ? "page_expired"
@@ -128,9 +145,12 @@ export function WaitlistDashboard({
       }
     } finally {
       requestInProgress.current = false
-      setBusy(false)
+      if (!quiet) setBusy(false)
     }
   }
+
+  // The API says the waitlist changed: refetch the page being viewed without disturbing it.
+  useRealtimeChange(() => void load(status, positions, true, true))
 
   function select(entry: WaitlistEntry) {
     setSelected(entry)
@@ -139,45 +159,44 @@ export function WaitlistDashboard({
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const contact = query.trim()
-    setSearch(contact)
-    const match = contact
-      ? items.find((entry) => matchesWaitlistContact(entry, contact))
-      : undefined
+    const term = query.trim()
+    setSearch(term)
+    const matches = items.filter((entry) => matchesWaitlistEntry(entry, term))
+    const match = matches.length === 1 ? matches[0] : undefined
     setSelected(match)
     setDrawerOpen(match !== undefined)
   }
 
-  function applyUpdate(updated: WaitlistEntry | null) {
-    setAction(undefined)
-    setSelected(updated ?? undefined)
+  function applyAdmission(updated: WaitlistEntry) {
+    setAdmissionOpen(false)
+    setSelected(updated)
     function updatePage(current: WaitlistPage | null, filter?: WaitlistStatus) {
       return (
         current && {
           ...current,
           items: current.items.flatMap((row) => {
-            if (row.id !== selected?.id) return [row]
-            return updated && (!filter || updated.status === filter)
-              ? [updated]
-              : []
+            if (row.id !== updated.id) return [row]
+            return !filter || updated.status === filter ? [updated] : []
           }),
         }
       )
     }
     setPage((current) => updatePage(current, status))
     setUnfilteredPage((current) => updatePage(current))
-    setAnnouncement(
-      updated
-        ? action === "admit"
-          ? "Entry marked as joined."
-          : "Entry details saved."
-        : "Waitlist entry deleted."
-    )
-    if (!updated || status) void load(status, positions, true)
+    setAnnouncement("Entry marked as joined.")
+    if (status) void load(status, positions, true)
   }
 
   function refreshStale(code: string) {
-    setAction(undefined)
+    setAdmissionOpen(false)
+    if (code === "reauthentication_required") {
+      setSelected(undefined)
+      setPage(null)
+      setUnfilteredPage(null)
+      setIssue(code)
+      requestReauthentication?.()
+      return
+    }
     setAnnouncement(waitlistMessage(code))
     void load(status, positions, true)
   }
@@ -199,7 +218,7 @@ export function WaitlistDashboard({
         <Form
           aria-label="Find a waitlist entry on this page"
           onSubmit={submitSearch}
-          className="desktop-lg:max-w-[40.8rem] desktop-lg:pt-1.5 min-w-0 pt-1 font-sans"
+          className="desktop-lg:max-w-[40.8rem] desktop-lg:pt-1.5 min-w-0 pt-1"
         >
           <FieldContent
             className={cn(
@@ -209,7 +228,7 @@ export function WaitlistDashboard({
           >
             <Group className="relative w-full min-w-0 md:w-auto md:flex-1">
               <Input
-                aria-label="Exact email or WhatsApp number on this page"
+                aria-label="Search by name, WhatsApp number, wellness goal, or status on this page"
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value)
@@ -217,8 +236,7 @@ export function WaitlistDashboard({
                 }}
                 type="search"
                 autoComplete="off"
-                maxLength={254}
-                placeholder="Exact email or WhatsApp number"
+                placeholder="Name, WhatsApp, wellness goal or status"
                 className={cn(pillInputClassName, "pl-10")}
               />
               <Search
@@ -288,7 +306,7 @@ export function WaitlistDashboard({
               busy={busy}
               empty={
                 search
-                  ? "No exact match on this page."
+                  ? "No matches on this page."
                   : "No waitlist entries to show."
               }
               selectedId={selected?.id}
@@ -306,7 +324,7 @@ export function WaitlistDashboard({
             >
               <Text className="desktop-lg:text-lg text-sm">
                 {search
-                  ? `${entries.length} exact ${entries.length === 1 ? "match" : "matches"} on this page`
+                  ? `${entries.length} ${entries.length === 1 ? "match" : "matches"} on this page`
                   : items.length
                     ? `Showing ${waitlistNumbers.format(position.offset + 1)}–${waitlistNumbers.format(end)}${resultTotal ? ` of ${waitlistNumbers.format(resultTotal)}` : ""} entries`
                     : status
@@ -363,26 +381,26 @@ export function WaitlistDashboard({
           onAnimationComplete={(phase) => {
             if (phase === "closing") setSelected(undefined)
           }}
+          overlayClassName="bg-transparent"
           panelClassName="w-full max-w-[30rem] border-l border-[#6be1af66]"
-          className="overflow-hidden bg-[radial-gradient(ellipse_at_100%_0%,#e87659_0%,#c06b5355_10%,transparent_27%),radial-gradient(ellipse_at_0%_0%,#629261aa,transparent_31%),linear-gradient(148deg,#0a3429,#062a23_60%,#0b3026)] p-5 [font-family:Arial,Helvetica,sans-serif] text-white sm:p-7"
+          className={cn(
+            glowingPanelBackground,
+            "overflow-hidden p-5 font-sans text-white sm:p-7"
+          )}
         >
           <WaitlistEntryPanel
             entry={selected}
-            permissions={{
-              ...permissions,
-              admit: page?.can_admit ?? permissions.admit,
-            }}
+            canAdmit={(page?.can_admit ?? permissions.admit) !== false}
             busy={busy}
             close={() => setDrawerOpen(false)}
-            openAction={setAction}
+            openAdmission={() => setAdmissionOpen(true)}
           />
-          {action && (
-            <WaitlistActionDialog
-              key={selected.id + action}
-              action={action}
+          {admissionOpen && (
+            <WaitlistAdmissionDialog
+              key={selected.id}
               entry={selected}
-              close={() => setAction(undefined)}
-              onUpdated={applyUpdate}
+              close={() => setAdmissionOpen(false)}
+              onAdmitted={applyAdmission}
               onStale={refreshStale}
             />
           )}

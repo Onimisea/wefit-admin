@@ -28,7 +28,15 @@ export default async function WaitlistsPage() {
   )
 
   return (
-    <OverviewShell title="Waitlist" viewer={viewer} data={overview}>
+    <OverviewShell
+      title="Waitlist"
+      subtitle="Manage waitlist members, track progress, and convert to groups."
+      activeHref="/waitlists"
+      viewer={viewer}
+      data={overview}
+      reauthenticationRequired={initial.error === "reauthentication_required"}
+      realtime
+    >
       <WaitlistDashboard
         initial={{ ...initial, asOf: Date.now() }}
         metrics={overview?.waitlist}

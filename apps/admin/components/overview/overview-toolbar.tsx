@@ -22,10 +22,8 @@ import { SignOutButton } from "./signout-button"
 export function OverviewToolbar({
   initial,
   notifications,
-  role,
 }: {
   initial?: string
-  role?: string
   notifications: Overview["notifications"]
 }) {
   const unread = notifications?.unread_count ?? 0
@@ -95,15 +93,10 @@ export function OverviewToolbar({
               {initial || <UserRound aria-hidden="true" />}
             </AvatarFallback>
           </Avatar>
-          {role && (
-            <Text className="hidden text-base font-semibold xl:inline">
-              {role}
-            </Text>
-          )}
           <ChevronDown aria-hidden="true" className="size-4" />
         </Button>
         <DropdownMenu className="w-44">
-          <DropdownMenuItem href="/profile" textValue="Profile">
+          <DropdownMenuItem isDisabled textValue="Profile">
             <UserRound aria-hidden="true" />
             Profile
           </DropdownMenuItem>

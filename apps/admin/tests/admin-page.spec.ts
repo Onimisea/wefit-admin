@@ -46,15 +46,13 @@ test("the sidebar stays beside the unavailable Overview state", async ({
   const navigation = sidebar.getByRole("navigation", {
     name: "Admin navigation",
   })
-  for (const [name, href] of [
-    ["Waitlist", "/waitlists"],
-    ["Users", "/users"],
-    ["Admins", "/admins"],
-  ] as const) {
-    await expect(navigation.getByRole("link", { name })).toHaveAttribute(
-      "href",
-      href
-    )
+  await expect(
+    navigation.getByRole("link", { name: "Waitlist" })
+  ).toHaveAttribute("href", "/waitlists")
+  for (const name of ["Users", "Admins"]) {
+    const item = navigation.getByRole("link", { name })
+    await expect(item).toBeDisabled()
+    await expect(item).not.toHaveAttribute("href", /.+/)
   }
   await expect(
     page
@@ -74,7 +72,7 @@ test("the sidebar stays beside the unavailable Overview state", async ({
         await expect(sidebar).toBeInViewport()
         await expect(main).toBeInViewport()
         expect((await main.boundingBox())!.y).toBe(0)
-        expect((await sidebar.boundingBox())!.width).toBeGreaterThanOrEqual(250)
+        await expect(sidebar).toHaveCSS("width", "80px")
         await expect(status).toBeInViewport()
       }
     }
@@ -133,7 +131,7 @@ test("the protected Overview fits the shared breakpoints", async ({
     name: "Account menu",
     exact: true,
   })
-  await expect(account).toHaveText("A")
+  await expect(account.locator('[data-slot="avatar-fallback"]')).toHaveText("A")
   const avatar = account.locator('[data-slot="avatar"]')
   const avatarInitial = avatar.locator('[data-slot="avatar-fallback"]')
   await expect(avatarInitial).toHaveCSS("background-color", "rgb(16, 59, 47)")
@@ -159,7 +157,12 @@ test("the protected Overview fits the shared breakpoints", async ({
   await account.press("Enter")
   const menu = page.getByRole("menu", { name: "Account menu" })
   await expect(menu.getByRole("menuitem")).toHaveText(["Profile", "Sign Out"])
-  await menu.getByRole("menuitem", { name: "Profile" }).click()
+  const profile = menu.getByRole("menuitem", { name: "Profile" })
+  await expect(profile).toBeDisabled()
+  await expect(profile).not.toHaveAttribute("href", /.+/)
+  await expect(menu.getByRole("menuitem", { name: "Sign Out" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await page.goto("/profile")
   await expect(page).toHaveURL(/\/profile$/)
   await expect(
     page.getByRole("heading", { name: "Profile", exact: true })
@@ -319,11 +322,11 @@ test("the protected Overview fits the shared breakpoints", async ({
       ).toBeVisible()
       await expect(toggle).toBeInViewport()
       await expectToolbarAlignment()
+      await expect(sidebar).toHaveCSS("width", width < 1024 ? "80px" : "250px")
       const sidebarBox = (await sidebar.boundingBox())!
       const toggleBox = (await toggle.boundingBox())!
       expect(sidebarBox.x).toBe(0)
       expect(sidebarBox.y).toBe(0)
-      expect(sidebarBox.width).toBeGreaterThanOrEqual(250)
       expect(toggleBox.x).toBeGreaterThanOrEqual(
         sidebarBox.x + sidebarBox.width
       )
@@ -368,7 +371,14 @@ test("the protected Overview fits the shared breakpoints", async ({
     })
   }
   for (const width of [1551, 390, 320]) {
+    await page.setViewportSize({ width: 1551, height: 900 })
+    await expect(toggle).toHaveAttribute("aria-expanded", "true")
     await page.setViewportSize({ width, height: 900 })
+    if (width < 1024) {
+      await expect(toggle).toHaveAttribute("aria-expanded", "false")
+      await expect(sidebar).toHaveCSS("width", "80px")
+      await toggle.press("Space")
+    }
     await expect(toggle).toHaveAttribute("aria-expanded", "true")
     await expect(toggle.locator("svg")).toHaveClass(/\blucide-panel-left\b/)
     await expect(logo).toHaveAttribute("src", "/signin/wefit-logo.webp")
@@ -423,7 +433,7 @@ test("the protected Overview fits the shared breakpoints", async ({
   expect((await sidebar.boundingBox())!.y).toBe(0)
   await expect(toggle).toBeInViewport()
 
-  await page.setViewportSize({ width: 768, height: 900 })
+  await page.setViewportSize({ width: 1024, height: 900 })
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.reload()
   await expect(heading).toBeVisible()
@@ -485,10 +495,24 @@ test("Waitlist shares the Overview heading gap and opens an entry over a stable 
 
   await page.goto("/")
   await expect(page.locator('[data-slot="pulse-divider"]')).toHaveCount(0)
+  const headerGlow = page.locator('[data-slot="overview-header-glow"]')
+  const overviewGlow = await headerGlow.boundingBox()
+  expect(overviewGlow).not.toBeNull()
   const overviewGap = await headingGap()
+  await page.goto("/profile")
+  expect(await headerGlow.boundingBox()).toEqual(overviewGlow)
   await page.goto("/waitlists")
+  expect(await headerGlow.boundingBox()).toEqual(overviewGlow)
+  await expect(
+    page.getByRole("button", { name: "Account menu" })
+  ).not.toContainText("Super Admin")
   await expect(page.locator('[data-slot="pulse-divider"]')).toHaveCount(0)
   expect(await headingGap()).toBeCloseTo(overviewGap, 0)
+
+  const find = page.getByRole("button", { name: "Find", exact: true })
+  const coral = "rgb(255, 107, 74)"
+  await find.hover()
+  await expect(find).toHaveCSS("background-color", coral)
 
   const table = page.locator('table[aria-label="Waitlist entries"]')
   const before = await table.boundingBox()
@@ -498,6 +522,18 @@ test("Waitlist shares the Overview heading gap and opens an entry over a stable 
   await expect(entry).toBeVisible()
   await expect(entry.getByText(/^\+[1-9]\d{7,14}$/)).toBeVisible()
   await expect(entry.getByText("Entry ID")).toBeVisible()
+  const admit = entry.getByRole("button", { name: "Mark as joined" })
+  await expect(
+    entry.getByRole("button", { name: /Edit details|Delete entry/ })
+  ).toHaveCount(0)
+  await admit.hover()
+  await expect(admit).toHaveCSS("background-color", coral)
+  await page.mouse.move(0, 0)
+  await entry.getByRole("button", { name: "Close waitlist entry" }).focus()
+  await page.keyboard.press("Tab")
+  await expect(admit).toBeFocused()
+  await expect(admit).toHaveCSS("background-color", coral)
+
   expect(await table.boundingBox()).toEqual(before)
 
   await page.keyboard.press("Escape")

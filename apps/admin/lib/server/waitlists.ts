@@ -116,7 +116,7 @@ export async function runWaitlistRequest(
   })
   if (!("grant" in data)) return data
 
-  await requestBackend(entryPath, {
+  const { status } = await requestBackend(entryPath, {
     method: "DELETE",
     headers: {
       ...headers,
@@ -126,6 +126,7 @@ export async function runWaitlistRequest(
     signal,
     decode: () => undefined,
   })
+  if (status !== 204) throw new BackendError(502, "invalid_response")
   return { deleted: true }
 }
 
@@ -141,6 +142,7 @@ const knownErrors = new Set([
   "rate_limited",
   "invalid_request",
   "revision_conflict",
+  "revision_required",
 ])
 
 export function waitlistError(error: unknown) {

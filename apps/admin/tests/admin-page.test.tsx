@@ -21,10 +21,12 @@ mock.module("next/navigation", {
     redirect: (path: string) => {
       throw new Error("Redirect to " + path)
     },
+    useRouter: () => ({ refresh() {} }),
   },
 })
 
 const { default: Page } = await import("../app/page")
+const { default: NotFound } = await import("../app/not-found")
 const { default: WaitlistsPage } = await import("../app/waitlists/page")
 const { POST: waitlistsRequest } = await import("../app/api/waitlists/route")
 const { default: ProfilePage } = await import("../app/profile/page")
@@ -116,6 +118,8 @@ test("Overview reads permitted metrics and the verified viewer independently", a
   })
   assert.match(html, /<main\b[^>]*\bid="main-content"/)
   assert.match(html, /<h1\b[^>]*>Overview<\/h1>/)
+  assert.doesNotMatch(html, /font-family:Arial/)
+  assert.match(html, /class="[^"]*font-heading[^"]*">1,284<\/span>/)
   assert.doesNotMatch(html, /data-slot="pulse-divider"/)
   assert.match(html, /data-slot="overview-header-glow"/)
   assert.doesNotMatch(html, /data-slot="overview-glow"/)
@@ -199,9 +203,34 @@ test("authorized empty lists are distinct from aggregate-only access", async (t)
 test("the overview distinguishes a permission-filtered response and an unavailable endpoint", async (t) => {
   let status = 200
   setupBackend(t, () => Response.json(fixture, { status }))
-  assert.match(await overview(), /No overview data is available for your role/)
+  const restricted = await overview()
+  assert.match(restricted, /No overview data is available for your role/)
+  assert.doesNotMatch(
+    restricted,
+    /Daily waitlist joins|Member signups|Recent waitlist signups/
+  )
   status = 503
-  assert.match(await overview(), /Overview data is currently unavailable/)
+  const unavailable = await overview()
+  assert.match(unavailable, /Overview data is currently unavailable/)
+  const headings = [
+    "Daily waitlist joins",
+    "Subscribed members",
+    "Waitlist signups",
+    "Member signups",
+    "Recent waitlist signups",
+    "Recent member signups",
+  ]
+  let position = 0
+  for (const heading of headings) {
+    const next = unavailable.indexOf(heading, position)
+    assert.ok(next >= position, heading)
+    position = next + heading.length
+  }
+  assert.equal(unavailable.match(/aria-label="Unavailable"/g)?.length, 6)
+  assert.doesNotMatch(
+    unavailable,
+    /No signups in this period|No recent signups/
+  )
 })
 
 test("a missing Overview endpoint keeps both controls and the verified avatar", async (t) => {
@@ -219,8 +248,13 @@ test("a missing Overview endpoint keeps both controls and the verified avatar", 
   )
   const html = await overview()
   assert.match(html, /Overview data is currently unavailable/)
-  for (const path of ["/waitlists", "/users", "/admins"]) {
-    assert.ok(html.includes(`href="${path}"`))
+  assert.match(html, /href="\/waitlists"/)
+  assert.doesNotMatch(html, /href="\/(users|admins)"/)
+  for (const label of ["Users", "Admins"]) {
+    assert.match(
+      html,
+      new RegExp(`role="link" aria-disabled="true" aria-label="${label}"`)
+    )
   }
   assert.match(html, /aria-label="Notifications"/)
   assert.match(html, /aria-label="Account menu"/)
@@ -229,10 +263,16 @@ test("a missing Overview endpoint keeps both controls and the verified avatar", 
   assert.doesNotMatch(html, /tijani@example\.com/)
 })
 
-test("Profile reads only the signed-in staff account and handles unavailable identity", async (t) => {
+test("Profile reads the signed-in staff account and shared notifications", async (t) => {
   let staff = true
-  const backend = setupBackend(t, () =>
-    Response.json({
+  const backend = setupBackend(t, (url) => {
+    if (url.pathname === "/v1/overview") {
+      return Response.json({
+        ...fixture,
+        notifications: { unread_count: 1, recent: [] },
+      })
+    }
+    return Response.json({
       staff,
       viewer: {
         user_id: userId,
@@ -240,7 +280,7 @@ test("Profile reads only the signed-in staff account and handles unavailable ide
         role: "Super Admin",
       },
     })
-  )
+  })
   const html = renderToStaticMarkup(await ProfilePage())
   assert.match(html, /<h1\b[^>]*>Profile<\/h1>/)
   assert.doesNotMatch(html, /data-slot="pulse-divider"/)
@@ -251,7 +291,8 @@ test("Profile reads only the signed-in staff account and handles unavailable ide
   assert.ok(request instanceof URL)
   assert.equal(request.pathname, "/v1/auth/web-session")
   assert.equal(request.search, "?include_viewer=true")
-  assert.equal(backend.mock.callCount(), 1)
+  assert.match(html, /Notifications, 1 unread/)
+  assert.equal(backend.mock.callCount(), 2)
 
   staff = false
   const unavailable = renderToStaticMarkup(await ProfilePage())
@@ -405,10 +446,22 @@ test("Waitlist uses the shared shell and renders full numbers with the drawer cl
     }
   })
   const html = renderToStaticMarkup(await WaitlistsPage())
+  const chrome = (markup: string) => [
+    markup.match(/<[^>]*data-slot="overview-header-glow"[^>]*>/)?.[0],
+    markup.match(/<[^>]*id="overview-sidebar"[^>]*>/)?.[0],
+  ]
+  const overviewChrome = chrome(await overview())
+  assert.ok(overviewChrome.every(Boolean))
+  assert.deepEqual(chrome(html), overviewChrome)
+  assert.deepEqual(
+    chrome(renderToStaticMarkup(await ProfilePage())),
+    overviewChrome
+  )
   assert.match(html, /data-slot="overview-header-glow"/)
   assert.doesNotMatch(html, /data-slot="pulse-divider"/)
   assert.match(html, /aria-current="page"[^>]*href="\/waitlists"/)
-  assert.match(html, /Super Admin/)
+  assert.doesNotMatch(html, /Super Admin/)
+  assert.match(html, /Joined today/)
   assert.match(html, /Awaiting group/)
   assert.match(html, /\+2348012340182/)
   assert.doesNotMatch(
@@ -436,7 +489,7 @@ test("Waitlist handles read denial, unavailable metrics, and expired sessions", 
   })
   const forbidden = renderToStaticMarkup(await WaitlistsPage())
   assert.match(forbidden, /You don’t have access/)
-  assert.match(forbidden, /Super Admin/)
+  assert.doesNotMatch(forbidden, /Super Admin/)
   assert.doesNotMatch(forbidden, /Delete entry/)
   status = 503
   showOverview = false
@@ -494,7 +547,32 @@ test("Waitlist requests check origin, input, session, and revision before writes
   const reply = await waitlistsRequest(waitlistPost(body))
   assert.equal(reply.status, 200)
   assert.equal(reply.headers.get("cache-control"), "no-store")
+  assert.equal(reply.headers.get("etag"), '"2"')
   assert.equal((await reply.json()).revision, 2)
+})
+
+test("Waitlist forwards combined patches and preserves the missing-revision response", async (t) => {
+  const change = {
+    status: "joined_group",
+    full_name: "Adebayo Ajayi",
+    wellness_goal: "Build a consistent exercise routine.",
+  }
+  const backend = setupBackend(t, (url, options) => {
+    assert.equal(url.pathname, `/v1/waitlist/${waitlistId}`)
+    assert.equal(options.method, "PATCH")
+    const headers = new Headers(options.headers)
+    assert.equal(headers.get("Authorization"), "WebSession " + session)
+    assert.equal(headers.get("X-WeFit-Dashboard-Key"), "fixture-key")
+    assert.equal(headers.get("If-Match"), '"1"')
+    assert.deepEqual(JSON.parse(String(options.body)), change)
+    return Response.json({ error: "revision_required" }, { status: 428 })
+  })
+  const reply = await waitlistsRequest(
+    waitlistPost({ action: "patch", id: waitlistId, revision: 1, change })
+  )
+  assert.equal(reply.status, 428)
+  assert.deepEqual(await reply.json(), { error: "revision_required" })
+  assert.equal(backend.mock.callCount(), 1)
 })
 
 test("Waitlist passes filters and cursors to Core and returns known operational errors", async (t) => {
@@ -565,6 +643,23 @@ test("Waitlist deletion binds step-up to the entry and keeps the action grant on
     })
   )
   assert.deepEqual(await last.json(), { deleted: true })
+})
+
+test("Waitlist only confirms deletion when Core returns 204", async (t) => {
+  setupBackend(t, (_url, options) => {
+    if (options.method === "DELETE") return Response.json({ accepted: true })
+    return Response.json({ grant: "A".repeat(43) })
+  })
+  const reply = await waitlistsRequest(
+    waitlistPost({
+      action: "confirm_delete",
+      id: waitlistId,
+      revision: 1,
+      answer: { step: "totp", flow_id: "F".repeat(43), code: "123456" },
+    })
+  )
+  assert.equal(reply.status, 503)
+  assert.deepEqual(await reply.json(), { error: "unavailable" })
 })
 
 test("Waitlist preserves safe fallbacks when Core configuration or staff permissions are unavailable", async (t) => {
@@ -660,4 +755,154 @@ test("missing viewer information leaves the admission permission unknown", async
     delete: false,
   })
   assert.equal(backend.mock.callCount(), 0)
+})
+
+const { POST: reauthenticationRequest } =
+  await import("../app/api/reauthenticate/route")
+
+function reauthenticationPost(
+  input: unknown,
+  origin = "https://admin.example.test"
+) {
+  return new Request("https://admin.example.test/api/reauthenticate", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify(input),
+  })
+}
+
+test("reauthentication forwards only the chosen proof and the opaque web session", async (t) => {
+  const prefix = "/v1/auth/web-session/reauthenticate"
+  const credential = {
+    id: "key",
+    rawId: "key",
+    type: "public-key",
+    response: {
+      clientDataJSON: "data",
+      authenticatorData: "auth",
+      signature: "sig",
+    },
+    clientExtensionResults: {},
+  }
+  const cases = [
+    [{ action: "methods" }, "", undefined, { methods: ["passkey", "totp"] }],
+    [
+      { action: "passkey" },
+      "",
+      { method: "passkey" },
+      {
+        step: "assert_passkey",
+        flow_id: session,
+        public_key: { challenge: "test" },
+      },
+    ],
+    [
+      { action: "verify_passkey", flow_id: session, credential },
+      "/complete",
+      { step: "passkey", flow_id: session, credential },
+      { result: "reauthenticated" },
+    ],
+    [
+      { action: "verify_totp", code: "012345" },
+      "/complete",
+      { step: "totp", code: "012345" },
+      { result: "reauthenticated" },
+    ],
+    [
+      { action: "setup_totp" },
+      "/totp-setup",
+      { step: "start" },
+      { secret: "A".repeat(32) },
+    ],
+    [
+      { action: "confirm_totp", code: "012345" },
+      "/totp-setup",
+      { step: "confirm", code: "012345" },
+      { result: "enabled" },
+    ],
+  ] as const
+  let index = 0
+  setupBackend(t, (url, options) => {
+    const [, suffix, body, reply] = cases[index++]!
+    assert.equal(url.pathname, prefix + suffix)
+    assert.equal(options.method, body ? "POST" : "GET")
+    const forwarded: unknown =
+      options.body === undefined ? undefined : JSON.parse(String(options.body))
+    assert.deepEqual(forwarded, body)
+    assert.equal(options.cache, "no-store")
+    const headers = new Headers(options.headers)
+    assert.equal(headers.get("Authorization"), "WebSession " + session)
+    assert.ok(headers.get("X-WeFit-Dashboard-Key"))
+    return Response.json(reply)
+  })
+  for (const [request, , , expected] of cases) {
+    const reply = await reauthenticationRequest(reauthenticationPost(request))
+    assert.equal(reply.status, 200)
+    assert.equal(reply.headers.get("Cache-Control"), "no-store")
+    assert.equal(reply.headers.get("Set-Cookie"), null)
+    assert.deepEqual(await reply.json(), expected)
+  }
+  assert.equal(index, cases.length)
+})
+
+test("reauthentication rejects cross-origin proof, extra credentials, and missing session or server key", async (t) => {
+  const upstream = setupBackend(t, () =>
+    Response.json({ result: "reauthenticated" })
+  )
+  const code = { action: "verify_totp", code: "012345" }
+  assert.equal(
+    (
+      await reauthenticationRequest(
+        reauthenticationPost(code, "https://elsewhere.test")
+      )
+    ).status,
+    403
+  )
+  assert.equal(
+    (
+      await reauthenticationRequest(
+        reauthenticationPost({ ...code, password: "unexpected" })
+      )
+    ).status,
+    422
+  )
+  cookie.mock.mockImplementationOnce(() => ({ value: "invalid" }))
+  assert.equal(
+    (await reauthenticationRequest(reauthenticationPost(code))).status,
+    401
+  )
+  delete process.env.WEFIT_DASHBOARD_KEY
+  assert.equal(
+    (await reauthenticationRequest(reauthenticationPost(code))).status,
+    503
+  )
+  assert.equal(upstream.mock.callCount(), 0)
+})
+
+test("reauthentication preserves recognized refusals and suppresses unexpected upstream output", async (t) => {
+  let upstream = Response.json(
+    { error: "rate_limited" },
+    { status: 429, headers: { "Retry-After": "20" } }
+  )
+  setupBackend(t, () => upstream)
+  const post = () =>
+    reauthenticationRequest(reauthenticationPost({ action: "methods" }))
+  const limited = await post()
+  assert.equal(limited.status, 429)
+  assert.equal(limited.headers.get("Retry-After"), "20")
+  assert.deepEqual(await limited.json(), { error: "rate_limited" })
+  for (const details of [{ error: "internal_detail" }, {}]) {
+    upstream = Response.json(details, { status: 500 })
+    const unavailable = await post()
+    assert.equal(unavailable.status, 503)
+    assert.deepEqual(await unavailable.json(), { error: "unavailable" })
+  }
+  upstream = Response.json({ methods: ["unexpected"] })
+  assert.equal((await post()).status, 503)
+})
+
+test("an unavailable admin page uses the shared layout and links back to Overview", () => {
+  const html = renderToStaticMarkup(NotFound())
+  assert.match(html, /<h1\b[^>]*>Page not found<\/h1>/)
+  assert.match(html, /<a\b[^>]*href="\/"[^>]*>Back to Overview<\/a>/)
 })

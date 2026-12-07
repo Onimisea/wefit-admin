@@ -1,19 +1,25 @@
 import { Card } from "@workspace/ui/components/card"
 
+import { ReauthenticationSetup } from "@/components/auth/reauthentication-setup"
 import { Heading, Text } from "@/components/overview/overview-aria"
 import { panelClassName } from "@/components/overview/overview-classes"
 import { OverviewShell } from "@/components/overview/overview-shell"
 import { getAdminViewer, requireAdminHandle } from "@/lib/server/admin-viewer"
+import { getOverview } from "@/lib/server/overview"
 
 export default async function ProfilePage() {
-  const viewer = await getAdminViewer(await requireAdminHandle())
+  const handle = await requireAdminHandle()
+  const [viewer, overview] = await Promise.all([
+    getAdminViewer(handle),
+    getOverview(handle, "daily", "daily"),
+  ])
 
   return (
-    <OverviewShell data={null} viewer={viewer} title="Profile">
+    <OverviewShell data={overview} viewer={viewer} title="Profile">
       <Card className={panelClassName}>
         {viewer ? (
           <>
-            <Heading level={2} className="text-lg font-semibold">
+            <Heading level={2} className="text-lg font-bold">
               Account details
             </Heading>
             <Text elementType="p" className="[overflow-wrap:anywhere]">
@@ -27,12 +33,12 @@ export default async function ProfilePage() {
             </Text>
             <Text
               elementType="p"
-              className="font-mono text-sm [overflow-wrap:anywhere]"
+              className="text-sm [overflow-wrap:anywhere]"
               data-testid="user-id"
             >
               {viewer.user_id}
             </Text>
-            <Text elementType="p" className="text-wefit-text-secondary text-sm">
+            <Text elementType="p" className="text-sm text-wefit-text-secondary">
               Send this ID to a super admin if you need to be promoted.
             </Text>
           </>
@@ -42,6 +48,7 @@ export default async function ProfilePage() {
           </Text>
         )}
       </Card>
+      {viewer && <ReauthenticationSetup email={viewer.email} />}
     </OverviewShell>
   )
 }

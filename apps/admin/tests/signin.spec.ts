@@ -8,10 +8,15 @@ test("the signin page renders the reference content and keeps its assets public"
 }) => {
   const response = await page.goto("/signin")
   expect(response?.ok()).toBe(true)
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Sign in to WeFit Admin" })
-  ).toBeVisible()
-  await expect(page.getByLabel("Work email")).toBeVisible()
+  const heading = page.getByRole("heading", {
+    level: 1,
+    name: "Sign in to WeFit Admin",
+  })
+  await expect(heading).toBeVisible()
+  await expect(heading).toHaveCSS("font-family", "Fraunces, Georgia, serif")
+  const email = page.getByLabel("Work email")
+  await expect(email).toBeVisible()
+  await expect(email).toHaveCSS("font-family", "Andika, Arial, sans-serif")
   await expect(
     page.getByRole("button", { name: "Continue with passkey" })
   ).toBeVisible()
@@ -48,9 +53,9 @@ test("signin shows field validation inline and service errors in the shared toas
   await passkey.click()
   const message = "Admin signin is currently unavailable."
   const notifications = page.getByRole("region", { name: "Notifications" })
-  await expect(
-    notifications.getByRole("alert").getByText(message)
-  ).toBeVisible()
+  const error = notifications.getByRole("alert").getByText(message)
+  await expect(error).toBeVisible()
+  await expect(error).toHaveCSS("font-family", "Andika, Arial, sans-serif")
   await expect(page.getByRole("form").getByText(message)).toHaveCount(0)
   await expect(page).toHaveURL(/\/signin$/)
 })

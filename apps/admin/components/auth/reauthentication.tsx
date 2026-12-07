@@ -1,0 +1,220 @@
+"use client"
+
+import { Button } from "@workspace/ui/components/button"
+import { Card } from "@workspace/ui/components/card"
+import { PillPrimaryAction } from "@workspace/ui/components/pill-form-controls"
+import { cn } from "@workspace/ui/lib/utils"
+import {
+  Dialog,
+  DialogDescription,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
+import { z } from "zod"
+
+import { Text } from "@/components/overview/overview-aria"
+import { glowingPanelBackground } from "@/components/overview/overview-classes"
+import { SignOutButton } from "@/components/overview/signout-button"
+import {
+  reauthenticated,
+  reauthenticationMethods,
+  reauthenticationPasskey,
+} from "@/lib/reauthentication-contract"
+import {
+  canRetryMethodDiscovery,
+  reauthenticationMessage,
+  requestReauthentication,
+} from "@/lib/reauthentication-client"
+import { getPasskeyAssertion } from "@/lib/signin-client"
+import { AuthenticatorCodeForm } from "./authenticator-code-form"
+
+const ReauthenticationContext = createContext<(() => void) | null>(null)
+
+export function useReauthentication() {
+  return useContext(ReauthenticationContext)
+}
+
+export function ReauthenticationProvider({
+  children,
+  required: initiallyRequired = false,
+}: {
+  children: ReactNode
+  required?: boolean
+}) {
+  const [requested, setRequested] = useState(false)
+  const required = initiallyRequired || requested
+
+  return (
+    <ReauthenticationContext value={() => setRequested(true)}>
+      <Card
+        inert={required}
+        aria-hidden={required || undefined}
+        className="contents"
+      >
+        {children}
+      </Card>
+      {required && <ReauthenticationDialog />}
+    </ReauthenticationContext>
+  )
+}
+
+function ReauthenticationDialog() {
+  const [methods, setMethods] =
+    useState<z.infer<typeof reauthenticationMethods>["methods"]>()
+  const [showTotp, setShowTotp] = useState(false)
+  const [discoveryIssue, setDiscoveryIssue] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const [issue, setIssue] = useState<string>()
+  const verifying = useRef(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let retry: ReturnType<typeof setTimeout> | undefined
+
+    function loadMethods(retryAllowed: boolean) {
+      void requestReauthentication(
+        { action: "methods" },
+        reauthenticationMethods,
+        controller.signal
+      )
+        .then(({ methods }) => {
+          if (!controller.signal.aborted) setMethods(methods)
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return
+          if (retryAllowed && canRetryMethodDiscovery(error)) {
+            retry = setTimeout(() => loadMethods(false), 350)
+          } else {
+            setDiscoveryIssue(reauthenticationMessage(error))
+          }
+        })
+    }
+
+    loadMethods(true)
+    return () => {
+      controller.abort()
+      clearTimeout(retry)
+    }
+  }, [])
+
+  async function verify(proof: () => Promise<unknown>) {
+    if (verifying.current) return
+    verifying.current = true
+    setBusy(true)
+    setIssue(undefined)
+    try {
+      await proof()
+      // Reload the same page with fresh data. Never replay the action that hit the freshness check.
+      location.reload()
+    } catch (error) {
+      setIssue(
+        error instanceof PasskeyPromptCancelled
+          ? "The passkey prompt did not complete. Try again or use your authenticator app."
+          : reauthenticationMessage(error)
+      )
+      verifying.current = false
+      setBusy(false)
+    }
+  }
+
+  function usePasskey() {
+    void verify(async () => {
+      const challenge = await requestReauthentication(
+        { action: "passkey" },
+        reauthenticationPasskey
+      )
+      const credential = await getPasskeyAssertion({
+        ...challenge,
+        result: "passkey_ready",
+      }).catch(() => {
+        throw new PasskeyPromptCancelled()
+      })
+      await requestReauthentication(
+        { action: "verify_passkey", flow_id: challenge.flow_id, credential },
+        reauthenticated
+      )
+    })
+  }
+
+  return (
+    <Dialog
+      isOpen
+      isDismissable={false}
+      isKeyboardDismissDisabled
+      showCloseButton={false}
+      overlayClassName="z-[10000] overscroll-none"
+      className={cn(
+        glowingPanelBackground,
+        "@container max-h-[calc(100dvh-2rem)] touch-pan-y overflow-y-auto overscroll-contain border border-[#69bc9d66] p-5 font-sans text-white sm:max-w-md sm:p-6"
+      )}
+    >
+      <DialogTitle className="text-xl font-bold">
+        Verify your identity
+      </DialogTitle>
+      <DialogDescription className="text-white/85">
+        Reauthenticate to continue using the dashboard.
+      </DialogDescription>
+      {!methods && !discoveryIssue && (
+        <Text role="status">Loading verification options…</Text>
+      )}
+      {discoveryIssue && (
+        <Text role="alert" className="text-[#ffab95]">
+          {discoveryIssue}
+        </Text>
+      )}
+      {methods?.includes("passkey") && (
+        <PillPrimaryAction onPress={usePasskey} isDisabled={busy}>
+          Use passkey
+        </PillPrimaryAction>
+      )}
+      {methods?.includes("totp") && (
+        <Button
+          variant="outline"
+          isDisabled={busy}
+          onPress={() => {
+            setIssue(undefined)
+            setShowTotp((shown) => !shown)
+          }}
+          aria-expanded={showTotp}
+          className="min-h-11"
+        >
+          Authenticator app
+        </Button>
+      )}
+      {methods?.length === 0 && (
+        <Text elementType="p">
+          No reauthentication methods are set up. Sign out, then set up an
+          authenticator in Profile after signing in.
+        </Text>
+      )}
+      {showTotp && (
+        <AuthenticatorCodeForm
+          pending={busy}
+          onVerify={(code) =>
+            void verify(() =>
+              requestReauthentication(
+                { action: "verify_totp", code },
+                reauthenticated
+              )
+            )
+          }
+        />
+      )}
+      {issue && (
+        <Text role="alert" className="text-[#ffab95]">
+          {issue}
+        </Text>
+      )}
+      <SignOutButton className="mt-2" />
+    </Dialog>
+  )
+}
+
+class PasskeyPromptCancelled extends Error {}

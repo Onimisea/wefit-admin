@@ -2,6 +2,7 @@
 
 import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
+import { PillPrimaryAction } from "@workspace/ui/components/pill-form-controls"
 import { Separator } from "@workspace/ui/components/separator"
 import { SheetFooter, SheetTitle } from "@workspace/ui/components/sheet"
 import {
@@ -15,26 +16,22 @@ import {
 } from "lucide-react"
 
 import { Group, Heading, Text } from "@/components/overview/overview-aria"
-import type { WaitlistPermissions } from "@/lib/server/waitlists"
 import { formatWaitlistDate, type WaitlistEntry } from "@/lib/waitlist-contract"
 
-import { waitlistPrimary } from "./waitlist-styles"
 import { WaitlistStatusBadge } from "./waitlist-table"
-
-export type EntryAction = "admit" | "edit" | "delete"
 
 export function WaitlistEntryPanel({
   entry,
-  permissions,
+  canAdmit,
   busy,
   close,
-  openAction,
+  openAdmission,
 }: {
   entry: WaitlistEntry
-  permissions: WaitlistPermissions
+  canAdmit: boolean
   busy: boolean
   close: () => void
-  openAction: (action: EntryAction) => void
+  openAdmission: () => void
 }) {
   const details = [
     { label: "Email", value: entry.email, icon: Mail },
@@ -122,7 +119,7 @@ export function WaitlistEntryPanel({
         <Group className="flex flex-col gap-3">
           <Heading
             level={3}
-            className="desktop-lg:[font-family:Georgia,serif] desktop-lg:text-[1.65rem] text-xl font-bold"
+            className="desktop-lg:text-[1.65rem] font-heading text-xl font-bold"
           >
             History
           </Heading>
@@ -144,41 +141,17 @@ export function WaitlistEntryPanel({
         </Group>
       </Group>
 
-      <SheetFooter className="mt-0 flex shrink-0 flex-col gap-2 border-t border-[#91b2a580] pt-3">
-        {permissions.admit !== false && entry.status === "confirmed" && (
-          <Button
-            onPress={() => openAction("admit")}
+      {canAdmit && entry.status === "confirmed" && (
+        <SheetFooter className="mt-0 flex shrink-0 flex-col border-t border-[#91b2a580] pt-3">
+          <PillPrimaryAction
+            onPress={openAdmission}
             isDisabled={busy}
-            className={waitlistPrimary}
+            className="w-full"
           >
             Mark as joined
-          </Button>
-        )}
-        {(permissions.manage || permissions.delete) && (
-          <Group className="flex flex-wrap justify-between gap-x-2">
-            {permissions.manage && (
-              <Button
-                variant="ghost"
-                onPress={() => openAction("edit")}
-                isDisabled={busy}
-                className="focus-visible:wefit-focus! desktop-lg:text-lg min-h-11 px-2 text-base underline underline-offset-2"
-              >
-                Edit details
-              </Button>
-            )}
-            {permissions.delete && (
-              <Button
-                variant="ghost"
-                onPress={() => openAction("delete")}
-                isDisabled={busy}
-                className="focus-visible:wefit-focus! desktop-lg:text-lg min-h-11 px-2 text-base font-bold text-[#ff876b]"
-              >
-                Delete entry
-              </Button>
-            )}
-          </Group>
-        )}
-      </SheetFooter>
+          </PillPrimaryAction>
+        </SheetFooter>
+      )}
     </Card>
   )
 }

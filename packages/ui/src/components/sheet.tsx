@@ -53,6 +53,7 @@ export function sheetMotion(reducedMotion: boolean | null) {
 export function SheetContent({
   animation,
   className,
+  overlayClassName,
   panelClassName,
   children,
   onAnimationComplete,
@@ -62,6 +63,7 @@ export function SheetContent({
 }: {
   animation: SheetAnimation
   className?: string
+  overlayClassName?: string
   panelClassName?: string
   children: ReactNode
   onAnimationComplete?: MotionProps["onAnimationComplete"]
@@ -80,7 +82,10 @@ export function SheetContent({
       onOpenChange={onOpenChange}
       isExiting={animation === "closing"}
       data-slot="sheet-overlay"
-      className="fixed inset-0 z-50 overflow-hidden bg-wefit-scrim"
+      className={cn(
+        "fixed inset-0 z-50 overflow-hidden bg-wefit-scrim",
+        overlayClassName
+      )}
       initial={initial}
       animate={animation}
       variants={overlay}

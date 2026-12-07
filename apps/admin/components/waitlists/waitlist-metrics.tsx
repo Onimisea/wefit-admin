@@ -25,8 +25,7 @@ export function WaitlistMetrics({
   const retained = summarizeRetainedWaitlist(snapshot, asOf)
   const cards = [
     {
-      label:
-        !metrics && retained ? "Retained joins today" : "Daily waitlist joins",
+      label: "Joined today",
       icon: UsersRound,
       value: metrics?.daily_joins.value ?? retained?.today,
       change: metrics?.daily_joins.change_pct,
@@ -69,7 +68,7 @@ export function WaitlistMetrics({
               {label}
             </Text>
             <Text className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Text className="text-[clamp(1.45rem,2.2vw,2.2rem)] leading-none font-bold tabular-nums">
+              <Text className="font-heading text-[clamp(1.45rem,2.2vw,2.2rem)] leading-none font-bold tabular-nums">
                 {value !== undefined ? (
                   waitlistNumbers.format(value)
                 ) : (

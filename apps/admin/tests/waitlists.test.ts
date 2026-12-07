@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import {
   formatWaitlistDate,
-  matchesWaitlistContact,
+  matchesWaitlistEntry,
   waitlistListInput,
   waitlistPatchInput,
   waitlistStatus,
@@ -44,12 +44,27 @@ test("waitlist uses verified statuses, safe revisions and bounded cursors", () =
   )
 })
 
-test("waitlist contact matching is exact, with email case and international formatting normalized", () => {
-  const entry = { email: "ada@example.com", whatsapp_number: "+2348012340182" }
-  assert.equal(matchesWaitlistContact(entry, " ADA@example.com "), true)
-  assert.equal(matchesWaitlistContact(entry, "+234 801-234-0182"), true)
-  assert.equal(matchesWaitlistContact(entry, "8012340182"), false)
-  assert.equal(matchesWaitlistContact(entry, "ada@example"), false)
+test("waitlist search matches parts of names, WhatsApp numbers, wellness goals, and statuses", () => {
+  const entry = {
+    full_name: "Adebayo Ajayi",
+    whatsapp_number: "+2348012340182",
+    wellness_goal: "Make time for daily walks",
+    status: "confirmed",
+  } as const
+  for (const search of [
+    " BAyo Aj ",
+    " 801-234 ",
+    "DAILY walk",
+    "WAITING",
+    "firmed",
+  ])
+    assert.equal(matchesWaitlistEntry(entry, search), true, search)
+  assert.equal(
+    matchesWaitlistEntry({ ...entry, status: "joined_group" }, "joined group"),
+    true
+  )
+  for (const search of ["", "   ", "-", "0000", "unknown"])
+    assert.equal(matchesWaitlistEntry(entry, search), false, search)
 })
 
 test("waitlist dates roll over at midnight in Lagos", () => {
