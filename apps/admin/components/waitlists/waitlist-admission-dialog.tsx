@@ -2,10 +2,17 @@
 
 import { Button, LinkButton } from "@workspace/ui/components/button"
 import { Dialog, DialogTitle } from "@workspace/ui/components/dialog"
+import { Field, FieldContent, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
-import { PillFormSubmit } from "@workspace/ui/components/pill-form-controls"
+import {
+  PillFormSubmit,
+  pillFieldClassName,
+  pillFieldLabelClassName,
+  pillInputClassName,
+} from "@workspace/ui/components/pill-form-controls"
+import { cn } from "@workspace/ui/lib/utils"
 import { useState, type FormEvent } from "react"
-import { Form, Label, TextField } from "react-aria-components"
+import { Form, TextField } from "react-aria-components"
 
 import { Group, Text } from "@/components/overview/overview-aria"
 import { waitlistEntry, type WaitlistEntry } from "@/lib/waitlist-contract"
@@ -15,7 +22,6 @@ import {
   waitlistIssue,
   waitlistMessage,
 } from "./waitlist-client"
-import { waitlistInput } from "./waitlist-styles"
 
 export function WaitlistAdmissionDialog({
   entry,
@@ -96,14 +102,22 @@ export function WaitlistAdmissionDialog({
         className="flex flex-col gap-4"
       >
         <TextField name="phone" isRequired>
-          <Label className="mb-1 block">Full WhatsApp number</Label>
-          <Input
-            className={waitlistInput}
-            type="tel"
-            autoComplete="off"
-            maxLength={64}
-            placeholder="+234…"
-          />
+          <Field>
+            <FieldLabel
+              className={cn(pillFieldLabelClassName, "mx-0 text-left")}
+            >
+              Full WhatsApp number
+            </FieldLabel>
+            <FieldContent className={pillFieldClassName}>
+              <Input
+                className={pillInputClassName}
+                type="tel"
+                autoComplete="off"
+                maxLength={64}
+                placeholder="+234…"
+              />
+            </FieldContent>
+          </Field>
         </TextField>
         {issue && (
           <Group className="flex flex-col items-start gap-1">

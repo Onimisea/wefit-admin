@@ -21,11 +21,14 @@ export default async function WaitlistsPage() {
     ),
   ])
   if (initial.error === "session_expired") redirect("/signin")
-  const permissions = await getWaitlistPermissions(
-    handle,
-    viewer?.user_id,
-    viewer?.role === "Super Admin"
-  )
+  const permissions =
+    initial.page && initial.page.can_admit === undefined
+      ? await getWaitlistPermissions(
+          handle,
+          viewer?.user_id,
+          viewer?.role === "Super Admin"
+        )
+      : undefined
 
   return (
     <OverviewShell
@@ -35,7 +38,6 @@ export default async function WaitlistsPage() {
       viewer={viewer}
       data={overview}
       reauthenticationRequired={initial.error === "reauthentication_required"}
-      realtime
     >
       <WaitlistDashboard
         initial={{ ...initial, asOf: Date.now() }}

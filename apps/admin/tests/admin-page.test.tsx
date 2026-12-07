@@ -4,10 +4,13 @@ import { mock, test, type TestContext } from "node:test"
 
 import { renderToStaticMarkup } from "react-dom/server"
 
+import type { Overview } from "../lib/overview-contract"
+
 const serverOnly = { cache: false, exports: {} }
 mock.module("server-only", serverOnly)
 const session = "S".repeat(43)
 const cookie = mock.fn(() => ({ value: session }))
+const pathname = mock.fn(() => "/")
 mock.module("next/headers", {
   namedExports: { cookies: async () => ({ get: cookie }) },
 })
@@ -18,6 +21,7 @@ for (const name of ["next/image", "next/link"]) {
 }
 mock.module("next/navigation", {
   namedExports: {
+    usePathname: pathname,
     redirect: (path: string) => {
       throw new Error("Redirect to " + path)
     },
@@ -25,9 +29,12 @@ mock.module("next/navigation", {
   },
 })
 
-const { default: Page } = await import("../app/page")
+const { default: Page } = await import("../app/(dashboard)/page")
+const { default: DashboardLoading } = await import("../app/(dashboard)/loading")
+const { default: DashboardLayout } = await import("../app/(dashboard)/layout")
 const { default: NotFound } = await import("../app/not-found")
-const { default: WaitlistsPage } = await import("../app/waitlists/page")
+const { default: WaitlistsPage } =
+  await import("../app/(dashboard)/waitlists/page")
 const { POST: waitlistsRequest } = await import("../app/api/waitlists/route")
 const { default: ProfilePage } = await import("../app/profile/page")
 const { POST: signout } = await import("../app/api/signout/route")
@@ -99,6 +106,22 @@ async function overview(
   )
 }
 
+test("the prefetched dashboard shell keeps navigation and contains no private data", () => {
+  const renderLoading = () =>
+    renderToStaticMarkup(
+      <DashboardLayout>
+        <DashboardLoading />
+      </DashboardLayout>
+    )
+  const overviewLoading = renderLoading()
+  assert.match(overviewLoading, /Loading Overview…/)
+  assert.match(overviewLoading, /href="\/waitlists"/)
+  pathname.mock.mockImplementationOnce(() => "/waitlists")
+  const waitlistLoading = renderLoading()
+  assert.match(waitlistLoading, /Loading Waitlist…/)
+  assert.doesNotMatch(waitlistLoading, /WhatsApp number|Joined today/)
+})
+
 test("Overview reads permitted metrics and the verified viewer independently", async (t) => {
   const backend = setupBackend(t, (url) =>
     url.pathname === "/v1/overview"
@@ -151,11 +174,15 @@ test("Overview reads permitted metrics and the verified viewer independently", a
   assert.equal(options.cache, "no-store")
 })
 
-test("Overview shows member dates and times in WAT and preserves unavailable subscription metrics", async (t) => {
+test("Overview shows member dates in WAT and displays zero for null subscription metrics", async (t) => {
+  let subscriptions: Pick<
+    NonNullable<Overview["members"]>,
+    "daily_subscriptions" | "subscribed_members"
+  > = { daily_subscriptions: null, subscribed_members: null }
   setupBackend(t, () =>
     Response.json({
       ...fixture,
-      members,
+      members: { ...members, ...subscriptions },
       notifications: { unread_count: 1, recent: [] },
     })
   )
@@ -164,9 +191,16 @@ test("Overview shows member dates and times in WAT and preserves unavailable sub
   assert.match(html, /fixture@example.com/)
   assert.match(html, /14:27/)
   assert.match(html, /5 Dec 2026/)
-  assert.match(html, /—/)
+  assert.match(html, /Daily subscriptions<\/span>.*?>0<\/span>/)
+  assert.match(html, /Subscribed members<\/span>.*?>0<\/span>/)
+  assert.doesNotMatch(html, /aria-label="Unavailable"/)
   assert.match(html, /Down/)
   assert.doesNotMatch(html, /Recent waitlist signups/)
+  subscriptions = {
+    daily_subscriptions: { value: 6, change_pct: null },
+    subscribed_members: { value: 214, change_pct: 6 },
+  }
+  assert.match(await overview(), /Daily subscriptions<\/span>.*?>6<\/span>/)
 })
 
 test("Overview formats an independently selected member trend", async (t) => {
@@ -475,6 +509,25 @@ test("Waitlist uses the shared shell and renders full numbers with the drawer cl
   const [url, options] = request.arguments as [URL, RequestInit]
   assert.equal(url.searchParams.get("limit"), "20")
   assert.equal(options.cache, "no-store")
+})
+
+test("Waitlist skips the extra staff request when Core supplies admission permissions", async (t) => {
+  const backend = setupBackend(t, (url) => {
+    if (url.pathname === "/v1/overview") return Response.json(fixture)
+    if (url.pathname === "/v1/auth/web-session") {
+      return Response.json({
+        staff: true,
+        viewer: { user_id: userId, email: "staff@example.com", role: "Staff" },
+      })
+    }
+    return Response.json({
+      items: [waitlistRow],
+      next_cursor: null,
+      can_admit: false,
+    })
+  })
+  assert.match(renderToStaticMarkup(await WaitlistsPage()), /Adebayo Ajayi/)
+  assert.equal(backend.mock.callCount(), 3)
 })
 
 test("Waitlist handles read denial, unavailable metrics, and expired sessions", async (t) => {

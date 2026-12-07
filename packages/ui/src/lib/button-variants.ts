@@ -1,5 +1,13 @@
 import { cva } from "class-variance-authority"
 
+export const buttonColorTransition =
+  "transition-colors duration-240 ease-[cubic-bezier(0.25,0.1,0.35,1)] motion-reduce:transition-none"
+
+export const limeOutlineButtonClassName = [
+  "border-input bg-background hover:bg-wefit-lime hover:text-wefit-obsidian",
+  buttonColorTransition,
+].join(" ")
+
 export const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -9,6 +17,7 @@ export const buttonVariants = cva(
           "bg-primary text-primary-foreground hover:bg-wefit-primary-hover active:bg-wefit-primary-pressed",
         outline:
           "border-input bg-background hover:bg-wefit-hover hover:text-foreground aria-expanded:bg-wefit-hover aria-expanded:text-foreground",
+        "lime-outline": limeOutlineButtonClassName,
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-wefit-secondary-hover active:bg-wefit-secondary-pressed aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:

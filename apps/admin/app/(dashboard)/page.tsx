@@ -15,6 +15,7 @@ const sectionRow =
   "min-w-0 gap-(--overview-gap) rounded-none bg-transparent p-0 ring-0"
 
 const pairedPanels = "xl:flex-row xl:gap-7 xl:*:flex-1"
+const zeroMetric = { value: 0, change_pct: null }
 
 export default async function Page({
   searchParams,
@@ -41,7 +42,6 @@ export default async function Page({
       activeHref="/"
       data={data}
       viewer={viewer}
-      realtime
     >
       {data && !waitlist && !members ? (
         <Card className={panelClassName}>
@@ -87,11 +87,15 @@ export default async function Page({
                   },
                   {
                     label: "Daily subscriptions",
-                    metric: members?.daily_subscriptions ?? null,
+                    metric: members
+                      ? (members.daily_subscriptions ?? zeroMetric)
+                      : null,
                   },
                   {
                     label: "Subscribed members",
-                    metric: members?.subscribed_members ?? null,
+                    metric: members
+                      ? (members.subscribed_members ?? zeroMetric)
+                      : null,
                   },
                 ]}
               />
