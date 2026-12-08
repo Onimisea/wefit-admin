@@ -249,7 +249,7 @@ test("search misses, whitespace searches, pointer and keyboard selection, and cl
     await nextFrame()
   })
   assert.ok(panel().getByText("Ada Nwosu"))
-  assert.ok(panel().getByText("5 Dec 2026, 15:27 WAT"))
+  assert.ok(panel().getByText("5th, Saturday, 2026, 3:27 pm WAT"))
   assert.ok(!panel().queryByRole("button", { name: "Mark as joined" }))
   await waitFor(() =>
     assert.equal(
@@ -362,7 +362,7 @@ test("an empty list has its own status and read-only rows show no mutations", as
   await screen.findByRole("button", { name: "View Ada Nwosu" })
   await openEntry("Ada Nwosu")
   assert.equal(panel().queryAllByRole("button").length, 1)
-  assert.ok(!panel().queryByText("5 Dec 2026, 15:27 WAT"))
+  assert.ok(!panel().queryByText("5th, Saturday, 2026, 3:27 pm WAT"))
 })
 
 test("admission updates the selected entry without fetching the unfiltered list again", async (t) => {
@@ -672,8 +672,8 @@ test("an entry opens in a separate sheet with its full number and record details
     entry.id,
     "Email verified",
     "Last updated",
-    "5 Dec 2026, 14:24 WAT",
-    "5 Dec 2026, 14:32 WAT",
+    "5th, Saturday, 2026, 2:24 pm WAT",
+    "5th, Saturday, 2026, 2:32 pm WAT",
   ]) {
     assert.ok(within(sheet).getByText(detail))
   }

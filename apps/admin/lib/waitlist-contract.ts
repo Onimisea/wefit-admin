@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { adminTimeZone, formatAdminDate, formatAdminTime } from "./admin-date"
+
 import {
   flowHandle,
   passkeyChallenge,
@@ -122,10 +124,9 @@ export function matchesWaitlistEntry(
   )
 }
 
-const timezone = "Africa/Lagos"
 const lagosDay = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "short",
-  timeZone: timezone,
+  timeZone: adminTimeZone,
 })
 
 export function summarizeRetainedWaitlist(
@@ -146,26 +147,7 @@ export function summarizeRetainedWaitlist(
   }
 }
 
-const shortDate = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: timezone,
-})
-const fullDate = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: timezone,
-})
-const time = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: timezone,
-})
-
-export function formatWaitlistDate(seconds: number, full = false) {
-  const instant = new Date(seconds * 1000)
-  const date = (full ? fullDate : shortDate).format(instant)
-  return `${date}, ${time.format(instant)}${full ? " WAT" : ""}`
+export function formatWaitlistDate(seconds: number, includeTimezone = false) {
+  const timestamp = seconds * 1000
+  return `${formatAdminDate(timestamp)}, ${formatAdminTime(timestamp)}${includeTimezone ? " WAT" : ""}`
 }
