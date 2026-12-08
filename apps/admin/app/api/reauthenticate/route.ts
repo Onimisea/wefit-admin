@@ -3,8 +3,10 @@ import { cookies } from "next/headers"
 
 import {
   reauthenticated,
+  reauthenticationCodeFlow,
   reauthenticationMethods,
   reauthenticationPasskey,
+  reauthenticationPasswordFlow,
   reauthenticationRequest,
   totpEnabled,
   totpProvisioning,
@@ -25,6 +27,7 @@ const knownErrors = new Set([
   "authentication_rejected",
   "authentication_conflict",
   "incorrect_code",
+  "incorrect_password",
   "passkey_not_verified",
   "sign_in_expired",
   "rate_limited",
@@ -49,6 +52,32 @@ function upstreamRequest(input: ReauthenticationRequest) {
         decode: reauthenticated,
       }
     }
+    case "password_totp":
+      return {
+        path,
+        body: { method: "password_totp" },
+        decode: reauthenticationPasswordFlow,
+      }
+    case "verify_password":
+      return {
+        path: `${path}/complete` as const,
+        body: {
+          step: "password",
+          flow_id: input.flow_id,
+          password: input.password,
+        },
+        decode: reauthenticationCodeFlow,
+      }
+    case "verify_authenticator":
+      return {
+        path: `${path}/complete` as const,
+        body: {
+          step: "authenticator",
+          flow_id: input.flow_id,
+          code: input.code,
+        },
+        decode: reauthenticated,
+      }
     case "verify_totp":
       return {
         path: `${path}/complete` as const,

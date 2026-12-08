@@ -24,8 +24,10 @@ import { glowingPanelBackground } from "@/components/overview/overview-classes"
 import { SignOutButton } from "@/components/overview/signout-button"
 import {
   reauthenticated,
+  reauthenticationCodeFlow,
   reauthenticationMethods,
   reauthenticationPasskey,
+  reauthenticationPasswordFlow,
 } from "@/lib/reauthentication-contract"
 import {
   canRetryMethodDiscovery,
@@ -34,6 +36,7 @@ import {
 } from "@/lib/reauthentication-client"
 import { getPasskeyAssertion } from "@/lib/signin-client"
 import { AuthenticatorCodeForm } from "./authenticator-code-form"
+import { PasswordCodeForm } from "./password-code-form"
 
 const ReauthenticationContext = createContext<(() => void) | null>(null)
 
@@ -68,7 +71,7 @@ export function ReauthenticationProvider({
 function ReauthenticationDialog() {
   const [methods, setMethods] =
     useState<z.infer<typeof reauthenticationMethods>["methods"]>()
-  const [showTotp, setShowTotp] = useState(false)
+  const [form, setForm] = useState<"totp" | "password">()
   const [discoveryIssue, setDiscoveryIssue] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [issue, setIssue] = useState<string>()
@@ -180,12 +183,26 @@ function ReauthenticationDialog() {
           isDisabled={busy}
           onPress={() => {
             setIssue(undefined)
-            setShowTotp((shown) => !shown)
+            setForm((shown) => (shown === "totp" ? undefined : "totp"))
           }}
-          aria-expanded={showTotp}
+          aria-expanded={form === "totp"}
           className="min-h-11"
         >
           Authenticator app
+        </Button>
+      )}
+      {methods?.includes("password_totp") && (
+        <Button
+          variant="outline"
+          isDisabled={busy}
+          onPress={() => {
+            setIssue(undefined)
+            setForm((shown) => (shown === "password" ? undefined : "password"))
+          }}
+          aria-expanded={form === "password"}
+          className="min-h-11"
+        >
+          Password and authenticator code
         </Button>
       )}
       {methods?.length === 0 && (
@@ -194,7 +211,7 @@ function ReauthenticationDialog() {
           authenticator in Profile after signing in.
         </Text>
       )}
-      {showTotp && (
+      {form === "totp" && (
         <AuthenticatorCodeForm
           pending={busy}
           onVerify={(code) =>
@@ -204,6 +221,35 @@ function ReauthenticationDialog() {
                 reauthenticated
               )
             )
+          }
+        />
+      )}
+      {form === "password" && (
+        <PasswordCodeForm
+          pending={busy}
+          onVerify={({ password, code }) =>
+            void verify(async () => {
+              const started = await requestReauthentication(
+                { action: "password_totp" },
+                reauthenticationPasswordFlow
+              )
+              const asked = await requestReauthentication(
+                {
+                  action: "verify_password",
+                  flow_id: started.flow_id,
+                  password,
+                },
+                reauthenticationCodeFlow
+              )
+              await requestReauthentication(
+                {
+                  action: "verify_authenticator",
+                  flow_id: asked.flow_id,
+                  code,
+                },
+                reauthenticated
+              )
+            })
           }
         />
       )}

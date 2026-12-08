@@ -523,9 +523,12 @@ test("Waitlist shares the Overview heading gap and opens an entry over a stable 
   await expect(entry.getByText(/^\+[1-9]\d{7,14}$/)).toBeVisible()
   await expect(entry.getByText("Entry ID")).toBeVisible()
   const admit = entry.getByRole("button", { name: "Mark as joined" })
-  await expect(
-    entry.getByRole("button", { name: /Edit details|Delete entry/ })
-  ).toHaveCount(0)
+  await expect(entry.getByRole("button", { name: "Edit details" })).toHaveCount(
+    0
+  )
+  const remove = entry.getByRole("button", { name: "Delete", exact: true })
+  await expect(remove).toBeVisible()
+  await expect(remove).toHaveCSS("text-decoration-line", "none")
   await admit.hover()
   await expect(admit).toHaveCSS("background-color", coral)
   await page.mouse.move(0, 0)

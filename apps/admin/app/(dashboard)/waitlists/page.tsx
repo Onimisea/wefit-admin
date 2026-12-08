@@ -43,6 +43,7 @@ export default async function WaitlistsPage() {
         initial={{ ...initial, asOf: Date.now() }}
         metrics={overview?.waitlist}
         permissions={permissions}
+        canDelete={viewer?.role === "Super Admin"}
       />
     </OverviewShell>
   )

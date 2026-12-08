@@ -838,7 +838,12 @@ test("reauthentication forwards only the chosen proof and the opaque web session
     clientExtensionResults: {},
   }
   const cases = [
-    [{ action: "methods" }, "", undefined, { methods: ["passkey", "totp"] }],
+    [
+      { action: "methods" },
+      "",
+      undefined,
+      { methods: ["passkey", "totp", "password_totp"] },
+    ],
     [
       { action: "passkey" },
       "",
@@ -859,6 +864,28 @@ test("reauthentication forwards only the chosen proof and the opaque web session
       { action: "verify_totp", code: "012345" },
       "/complete",
       { step: "totp", code: "012345" },
+      { result: "reauthenticated" },
+    ],
+    [
+      { action: "password_totp" },
+      "",
+      { method: "password_totp" },
+      { step: "password", flow_id: session },
+    ],
+    [
+      {
+        action: "verify_password",
+        flow_id: session,
+        password: "Str0ng!Password1",
+      },
+      "/complete",
+      { step: "password", flow_id: session, password: "Str0ng!Password1" },
+      { step: "totp", flow_id: session },
+    ],
+    [
+      { action: "verify_authenticator", flow_id: session, code: "012345" },
+      "/complete",
+      { step: "authenticator", flow_id: session, code: "012345" },
       { result: "reauthenticated" },
     ],
     [
@@ -944,6 +971,10 @@ test("reauthentication preserves recognized refusals and suppresses unexpected u
   assert.equal(limited.status, 429)
   assert.equal(limited.headers.get("Retry-After"), "20")
   assert.deepEqual(await limited.json(), { error: "rate_limited" })
+  upstream = Response.json({ error: "incorrect_password" }, { status: 401 })
+  const wrong = await post()
+  assert.equal(wrong.status, 401)
+  assert.deepEqual(await wrong.json(), { error: "incorrect_password" })
   for (const details of [{ error: "internal_detail" }, {}]) {
     upstream = Response.json(details, { status: 500 })
     const unavailable = await post()
