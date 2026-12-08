@@ -928,7 +928,7 @@ test("a stale dashboard opens a blocking MFA dialog and keeps background control
   const { Button } = await import("@workspace/ui/components/button")
   t.after(cleanup)
   t.mock.method(globalThis, "fetch", async () =>
-    Response.json({ methods: ["passkey", "totp"] })
+    Response.json({ methods: ["passkey", "totp", "password_totp"] })
   )
   render(
     <SignOutProvider>
@@ -942,7 +942,19 @@ test("a stale dashboard opens a blocking MFA dialog and keeps background control
     name: "Verify your identity",
   })
   await within(modal).findByRole("button", { name: "Use passkey" })
-  assert.ok(within(modal).getByRole("button", { name: "Authenticator app" }))
+  const methods = within(modal).getByRole("group", {
+    name: "Verification methods",
+  })
+  assert.ok(methods.classList.contains("grid"))
+  const options = within(methods).getAllByRole("button")
+  assert.deepEqual(
+    options.map((button) => button.textContent),
+    ["Use passkey", "Authenticator app", "Password + Authenticator code"]
+  )
+  for (const option of options) {
+    assert.ok(option.querySelector('svg[aria-hidden="true"]'))
+    assert.ok(option.classList.contains("hover:bg-wefit-lime"))
+  }
   const signOut = within(modal).getByRole("button", { name: "Sign Out" })
   const sidebarSignOut = screen
     .getAllByText("Sign Out")
@@ -1114,12 +1126,27 @@ test("the modal verifies with the password and an authenticator code when no sec
     return Response.json({ result: "reauthenticated" })
   })
   renderReauthentication(true)
-  await screen.findByRole("button", { name: "Password and authenticator code" })
+  await screen.findByRole("button", { name: "Password + Authenticator code" })
   assert.ok(!screen.queryByRole("button", { name: "Authenticator app" }))
-  press("Password and authenticator code")
-  press("Password and authenticator code")
+  press("Password + Authenticator code")
+  press("Password + Authenticator code")
   assert.ok(!screen.queryByLabelText("Password"))
-  press("Password and authenticator code")
+  press("Password + Authenticator code")
+  for (const label of ["Password", "Authenticator code"]) {
+    const input = screen.getByLabelText(label) as HTMLInputElement
+    assert.ok(input.classList.contains("rounded-full"))
+    assert.ok(
+      input
+        .closest('[data-slot="field-content"]')
+        ?.classList.contains("has-[:placeholder-shown]:border-wefit-lime")
+    )
+    assert.ok(input.labels?.[0]?.classList.contains("font-bold"))
+  }
+  assert.ok(
+    screen
+      .getByRole("button", { name: "Verify" })
+      .classList.contains("hover:bg-wefit-coral")
+  )
   submitFrom("Authenticator code")
   field("Password", "wrong-password")
   field("Authenticator code", "12")

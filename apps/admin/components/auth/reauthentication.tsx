@@ -2,13 +2,13 @@
 
 import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
-import { PillPrimaryAction } from "@workspace/ui/components/pill-form-controls"
 import { cn } from "@workspace/ui/lib/utils"
 import {
   Dialog,
   DialogDescription,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
+import { KeyRound, LockKeyhole, Smartphone } from "lucide-react"
 import {
   createContext,
   useContext,
@@ -19,7 +19,7 @@ import {
 } from "react"
 import { z } from "zod"
 
-import { Text } from "@/components/overview/overview-aria"
+import { Group, Text } from "@/components/overview/overview-aria"
 import { glowingPanelBackground } from "@/components/overview/overview-classes"
 import { SignOutButton } from "@/components/overview/signout-button"
 import {
@@ -39,6 +39,8 @@ import { AuthenticatorCodeForm } from "./authenticator-code-form"
 import { PasswordCodeForm } from "./password-code-form"
 
 const ReauthenticationContext = createContext<(() => void) | null>(null)
+const methodButtonLayout =
+  "h-auto min-h-24 min-w-0 flex-col gap-2 px-2 py-3 text-center whitespace-normal"
 
 export function useReauthentication() {
   return useContext(ReauthenticationContext)
@@ -172,38 +174,55 @@ function ReauthenticationDialog() {
           {discoveryIssue}
         </Text>
       )}
-      {methods?.includes("passkey") && (
-        <PillPrimaryAction onPress={usePasskey} isDisabled={busy}>
-          Use passkey
-        </PillPrimaryAction>
-      )}
-      {methods?.includes("totp") && (
-        <Button
-          variant="outline"
-          isDisabled={busy}
-          onPress={() => {
-            setIssue(undefined)
-            setForm((shown) => (shown === "totp" ? undefined : "totp"))
-          }}
-          aria-expanded={form === "totp"}
-          className="min-h-11"
+      {!!methods?.length && (
+        <Group
+          aria-label="Verification methods"
+          className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2.5"
         >
-          Authenticator app
-        </Button>
-      )}
-      {methods?.includes("password_totp") && (
-        <Button
-          variant="outline"
-          isDisabled={busy}
-          onPress={() => {
-            setIssue(undefined)
-            setForm((shown) => (shown === "password" ? undefined : "password"))
-          }}
-          aria-expanded={form === "password"}
-          className="min-h-11"
-        >
-          Password and authenticator code
-        </Button>
+          {methods.includes("passkey") && (
+            <Button
+              variant="lime-outline"
+              onPress={usePasskey}
+              isDisabled={busy}
+              className={methodButtonLayout}
+            >
+              <KeyRound aria-hidden="true" className="size-6" />
+              Use passkey
+            </Button>
+          )}
+          {methods.includes("totp") && (
+            <Button
+              variant="lime-outline"
+              isDisabled={busy}
+              onPress={() => {
+                setIssue(undefined)
+                setForm((shown) => (shown === "totp" ? undefined : "totp"))
+              }}
+              aria-expanded={form === "totp"}
+              className={methodButtonLayout}
+            >
+              <Smartphone aria-hidden="true" className="size-6" />
+              Authenticator app
+            </Button>
+          )}
+          {methods.includes("password_totp") && (
+            <Button
+              variant="lime-outline"
+              isDisabled={busy}
+              onPress={() => {
+                setIssue(undefined)
+                setForm((shown) =>
+                  shown === "password" ? undefined : "password"
+                )
+              }}
+              aria-expanded={form === "password"}
+              className={methodButtonLayout}
+            >
+              <LockKeyhole aria-hidden="true" className="size-6" />
+              Password + Authenticator code
+            </Button>
+          )}
+        </Group>
       )}
       {methods?.length === 0 && (
         <Text elementType="p">

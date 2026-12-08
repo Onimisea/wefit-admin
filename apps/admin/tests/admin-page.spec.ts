@@ -544,3 +544,44 @@ test("Waitlist shares the Overview heading gap and opens an entry over a stable 
   await expect(open).toBeFocused()
   expect(await table.boundingBox()).toEqual(before)
 })
+
+test("Waitlist signup timestamps fit their column across breakpoints", async ({
+  page,
+  baseURL,
+}) => {
+  const session = process.env.PLAYWRIGHT_WAITLIST_SESSION
+  test.skip(!session, "Requires a verified staff session and Waitlist fixture")
+
+  await page.context().addCookies([
+    {
+      name: "__Host-wefit_admin",
+      value: session!,
+      domain: new URL(baseURL!).hostname,
+      path: "/",
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict",
+    },
+  ])
+  await page.goto("/waitlists")
+
+  const table = page.getByRole("table", { name: "Waitlist entries" })
+  const signedUpCells = table.locator("tr > :nth-child(4)")
+  await expect(signedUpCells.nth(1)).toContainText(/\d{1,2}:\d{2} [ap]m/)
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 390, 768, 1024, 1439, 1440, 1663]) {
+    await page.setViewportSize({ width, height: 945 })
+    const overflowingDates = await signedUpCells.evaluateAll(
+      (cells) =>
+        cells.filter((cell) => {
+          const contents = document.createRange()
+          contents.selectNodeContents(cell)
+          return (
+            contents.getBoundingClientRect().right >
+            cell.getBoundingClientRect().right + 0.5
+          )
+        }).length
+    )
+    expect(overflowingDates, `Signed up column at ${width}px`).toBe(0)
+  }
+})

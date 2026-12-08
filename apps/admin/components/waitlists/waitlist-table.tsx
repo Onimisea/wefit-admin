@@ -77,7 +77,10 @@ export function WaitlistTable({
             <TableHead scope="col" className="w-[21%]">
               Status
             </TableHead>
-            <TableHead scope="col" className="w-[23%] rounded-r-xl border-r">
+            <TableHead
+              scope="col"
+              className="w-[23%] rounded-r-xl border-r whitespace-normal"
+            >
               Signed up (WAT)
             </TableHead>
           </TableRow>
@@ -124,7 +127,7 @@ export function WaitlistTable({
                 <TableCell>
                   <WaitlistStatusBadge status={entry.status} />
                 </TableCell>
-                <TableCell>
+                <TableCell className="[overflow-wrap:anywhere] whitespace-normal">
                   <Text className="flex items-center gap-2">
                     <CalendarDays
                       aria-hidden="true"
