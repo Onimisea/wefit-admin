@@ -69,8 +69,31 @@ test("waitlist search matches parts of names, WhatsApp numbers, wellness goals, 
 
 test("waitlist dates roll over at midnight in Lagos", () => {
   const time = Date.parse("2026-12-04T23:27:00Z") / 1000
-  assert.equal(formatWaitlistDate(time), "5 Dec, 00:27")
-  assert.equal(formatWaitlistDate(time, true), "5 Dec 2026, 00:27 WAT")
+  assert.equal(formatWaitlistDate(time), "5th, Saturday, 2026, 12:27 am")
+  assert.equal(
+    formatWaitlistDate(time, true),
+    "5th, Saturday, 2026, 12:27 am WAT"
+  )
+})
+
+test("waitlist dates use ordinal days and 12-hour time", () => {
+  for (const [day, ordinal, weekday] of [
+    [1, "1st", "Thursday"],
+    [2, "2nd", "Friday"],
+    [3, "3rd", "Saturday"],
+    [11, "11th", "Sunday"],
+    [12, "12th", "Monday"],
+    [13, "13th", "Tuesday"],
+    [21, "21st", "Wednesday"],
+    [22, "22nd", "Thursday"],
+    [23, "23rd", "Friday"],
+  ] as const) {
+    const seconds = Date.UTC(2026, 0, day, 11) / 1000
+    assert.equal(
+      formatWaitlistDate(seconds),
+      `${ordinal}, ${weekday}, 2026, 12:00 pm`
+    )
+  }
 })
 
 test("waitlist changes permit updating one field without resubmitting legacy names", () => {

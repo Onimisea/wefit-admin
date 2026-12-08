@@ -13,6 +13,7 @@ import { cn } from "@workspace/ui/lib/utils"
 import { CalendarDays, Clock3, Mail, Users } from "lucide-react"
 import Link from "next/link"
 
+import { formatAdminDate, formatAdminTime } from "@/lib/admin-date"
 import type { Overview } from "@/lib/overview-contract"
 import { Group, Heading, Text } from "./overview-aria"
 import {
@@ -41,19 +42,6 @@ const personClassName =
   "flex min-w-0 items-center gap-1.5 whitespace-normal xl:gap-3 [&>:last-child]:min-w-0"
 
 const rowIconClassName = "size-4 shrink-0 text-[#d4ef92]"
-
-const date = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Africa/Lagos",
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-})
-const time = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Africa/Lagos",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-})
 
 export function OverviewRecent(props: RecentProps) {
   const waitlist = props.group === "waitlist"
@@ -164,18 +152,18 @@ export function OverviewRecent(props: RecentProps) {
                   </Text>
                 </TableCell>
                 <TableCell className={cellClassName}>
-                  <Text className={cn(personClassName, "whitespace-nowrap")}>
+                  <Text className={personClassName}>
                     <CalendarDays
                       className={rowIconClassName}
                       aria-hidden="true"
                     />
-                    {date.format(new Date(row.joined_at))}
+                    {formatAdminDate(Date.parse(row.joined_at))}
                   </Text>
                 </TableCell>
                 <TableCell className={cellClassName}>
                   <Text className={cn(personClassName, "whitespace-nowrap")}>
                     <Clock3 className={rowIconClassName} aria-hidden="true" />
-                    {time.format(new Date(row.joined_at))}
+                    {formatAdminTime(Date.parse(row.joined_at))}
                   </Text>
                 </TableCell>
               </TableRow>
