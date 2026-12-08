@@ -161,6 +161,7 @@ function dashboard(
       initial={{ page, error, asOf: Date.parse("2026-12-06T00:00:00Z") }}
       metrics={stats ?? undefined}
       permissions={viewer}
+      canDelete={viewer.delete}
     />
   )
 }
@@ -660,8 +661,11 @@ test("an entry opens in a separate sheet with its full number and record details
   }
   assert.ok(within(sheet).getByRole("button", { name: "Mark as joined" }))
   assert.ok(
-    !within(sheet).queryByRole("button", { name: /Edit details|Delete entry/ })
+    within(sheet)
+      .getByRole("button", { name: "Delete" })
+      .classList.contains("no-underline")
   )
+  assert.ok(!within(sheet).queryByRole("button", { name: "Edit details" }))
   assert.ok(!table.contains(sheet))
   for (const detail of [
     entry.whatsapp_number,
@@ -696,8 +700,143 @@ for (const canAdmit of [true, false]) {
       Boolean(panel().queryByRole("button", { name: "Mark as joined" })),
       canAdmit
     )
+    assert.equal(panel().queryByRole("button", { name: "Delete" }), null)
   })
 }
+
+test("a super admin verifies a deletion with password and TOTP before the row is removed", async (t) => {
+  const passwordReply = pendingResponse()
+  const api = service(t, (input) => {
+    if (input.action === "start_delete") {
+      assert.deepEqual(input, {
+        action: "start_delete",
+        id: joined.id,
+        method: "password_totp",
+      })
+      return Response.json({ step: "password", flow_id })
+    }
+    assert.equal(input.action, "confirm_delete")
+    assert.equal(input.id, joined.id)
+    assert.equal(input.revision, joined.revision)
+    if (input.answer.step === "password") {
+      assert.equal(input.answer.password, "fixture-password")
+      return passwordReply.promise
+    }
+    assert.deepEqual(input.answer, { step: "totp", flow_id, code: "123456" })
+    return Response.json({ deleted: true })
+  })
+  dashboard(t, { page: list([entry, joined]), stats: null })
+  await openEntry("Ada Nwosu")
+  press("Delete")
+  assert.equal(api.mock.callCount(), 0)
+  const modal = await screen.findByRole("dialog", { name: "Delete" })
+  fireEvent.submit(modal.querySelector("form")!)
+  assert.equal(api.mock.callCount(), 0)
+  press("Use password + authenticator")
+  await screen.findByLabelText("Password")
+  field("Password", "fixture-password")
+  submitFrom("Password")
+  submitFrom("Password")
+  assert.equal(api.mock.callCount(), 2)
+  await act(() =>
+    passwordReply.resolve(Response.json({ step: "totp", flow_id }))
+  )
+  await screen.findByLabelText("Authenticator code")
+  field("Authenticator code", "123456")
+  submitFrom("Authenticator code")
+  await screen.findByText("Waitlist entry deleted.")
+  await waitFor(() => assert.equal(screen.queryByRole("dialog"), null))
+  assert.equal(screen.queryByText(joined.full_name), null)
+  assert.ok(screen.getByText(entry.full_name))
+  assert.equal(api.mock.callCount(), 3)
+})
+
+test("the Delete dialog can be dismissed before verification and handles an expired session", async (t) => {
+  const api = service(t, () =>
+    Response.json({ error: "session_expired" }, { status: 401 })
+  )
+  dashboard(t)
+  await openEntry()
+  press("Delete")
+  const deletion = screen.getByRole("dialog", { name: "Delete" })
+  fireEvent.keyDown(deletion, { key: "Escape" })
+  await waitFor(() =>
+    assert.equal(screen.queryByRole("dialog", { name: "Delete" }), null)
+  )
+  assert.equal(api.mock.callCount(), 0)
+  press("Delete")
+  press("Use password + authenticator")
+  assert.equal(
+    (await screen.findByRole("link", { name: "Sign in" })).getAttribute("href"),
+    "/signin"
+  )
+  press("Cancel")
+  assert.equal(screen.queryByRole("dialog", { name: "Delete" }), null)
+})
+
+test("Delete handles a cancelled passkey, a stale revision, and a successful passkey retry", async (t) => {
+  class Credential {
+    static parseRequestOptionsFromJSON(options: object) {
+      return options
+    }
+    toJSON() {
+      return assertion
+    }
+  }
+  let cancel = true
+  Object.defineProperty(globalThis, "PublicKeyCredential", {
+    value: Credential,
+    configurable: true,
+  })
+  Object.defineProperty(navigator, "credentials", {
+    value: {
+      async get() {
+        if (cancel) throw new DOMException("Cancelled", "NotAllowedError")
+        return new Credential()
+      },
+    },
+    configurable: true,
+  })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "PublicKeyCredential")
+    Reflect.deleteProperty(navigator, "credentials")
+  })
+  let stale = true
+  service(t, (input) => {
+    if (input.action === "list")
+      return Response.json(list([{ ...entry, revision: 2 }]))
+    if (input.action === "start_delete") {
+      assert.equal(input.method, "passkey")
+      return Response.json(challenge)
+    }
+    assert.equal(input.action, "confirm_delete")
+    assert.deepEqual(input.answer, {
+      step: "passkey",
+      flow_id,
+      credential: assertion,
+    })
+    assert.equal(input.revision, stale ? 1 : 2)
+    return stale
+      ? Response.json({ error: "revision_conflict" }, { status: 412 })
+      : Response.json({ deleted: true })
+  })
+  dashboard(t)
+  await openEntry()
+  press("Delete")
+  press("Verify with passkey")
+  await screen.findByText(/Passkey signin was cancelled/)
+  cancel = false
+  press("Verify with passkey")
+  await screen.findByText(/Review the refreshed details/)
+  await within(
+    screen.getByRole("dialog", { name: "Waitlist entry" })
+  ).findByText("2")
+  stale = false
+  press("Delete")
+  press("Verify with passkey")
+  await screen.findByText("Waitlist entry deleted.")
+  assert.ok(!screen.queryByRole("button", { name: "View Adebayo Ajayi" }))
+})
 
 test("a pending entry offers admission when older Core omits capabilities and Core rejects an unauthorized attempt", async (t) => {
   const api = service(t, (input) => {
@@ -927,6 +1066,9 @@ test("the modal retries method discovery and keeps the lock after an incorrect c
   await screen.findByRole("button", { name: "Authenticator app" })
   assert.equal(loads, 2)
   press("Authenticator app")
+  press("Authenticator app")
+  assert.ok(!screen.queryByLabelText("Authenticator code"))
+  press("Authenticator app")
   field("Authenticator code", "12")
   submitFrom("Authenticator code")
   assert.equal(verifies, 0)
@@ -946,6 +1088,55 @@ test("the modal retries method discovery and keeps the lock after an incorrect c
   field("Authenticator code", "123456")
   submitFrom("Authenticator code")
   await waitFor(() => assert.equal(reload.mock.callCount(), 1))
+})
+
+test("the modal verifies with the password and an authenticator code when no secret was saved", async (t) => {
+  t.after(cleanup)
+  const reload = mock.fn()
+  Object.defineProperty(globalThis, "location", {
+    value: { reload },
+    configurable: true,
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, "location"))
+  const flow = "F".repeat(43)
+  const next = "G".repeat(43)
+  const steps: unknown[] = []
+  reauthenticationService(t, (input) => {
+    if (input.action === "methods")
+      return Response.json({ methods: ["password_totp"] })
+    steps.push(input)
+    if (input.action === "password_totp")
+      return Response.json({ step: "password", flow_id: flow })
+    if (input.action === "verify_password")
+      return input.password === "wrong-password"
+        ? Response.json({ error: "incorrect_password" }, { status: 401 })
+        : Response.json({ step: "totp", flow_id: next })
+    return Response.json({ result: "reauthenticated" })
+  })
+  renderReauthentication(true)
+  await screen.findByRole("button", { name: "Password and authenticator code" })
+  assert.ok(!screen.queryByRole("button", { name: "Authenticator app" }))
+  press("Password and authenticator code")
+  press("Password and authenticator code")
+  assert.ok(!screen.queryByLabelText("Password"))
+  press("Password and authenticator code")
+  submitFrom("Authenticator code")
+  field("Password", "wrong-password")
+  field("Authenticator code", "12")
+  submitFrom("Authenticator code")
+  assert.equal(steps.length, 0)
+  field("Authenticator code", "012345")
+  submitFrom("Authenticator code")
+  await screen.findByText(/That password didn’t match/)
+  assert.ok(screen.getByRole("dialog", { name: "Verify your identity" }))
+  field("Password", "right-password")
+  submitFrom("Authenticator code")
+  await waitFor(() => assert.equal(reload.mock.callCount(), 1))
+  assert.deepEqual(steps.slice(-3), [
+    { action: "password_totp" },
+    { action: "verify_password", flow_id: flow, password: "right-password" },
+    { action: "verify_authenticator", flow_id: next, code: "012345" },
+  ])
 })
 
 test("the modal sends a WebAuthn assertion after a passkey is selected", async (t) => {

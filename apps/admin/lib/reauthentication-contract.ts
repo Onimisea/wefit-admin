@@ -16,6 +16,17 @@ export const reauthenticationRequest = z.discriminatedUnion("action", [
     credential: passkeyAssertion,
   }),
   z.strictObject({ action: z.literal("verify_totp"), code: signinCode }),
+  z.strictObject({ action: z.literal("password_totp") }),
+  z.strictObject({
+    action: z.literal("verify_password"),
+    flow_id: flowHandle,
+    password: z.string().min(1).max(256),
+  }),
+  z.strictObject({
+    action: z.literal("verify_authenticator"),
+    flow_id: flowHandle,
+    code: signinCode,
+  }),
   z.strictObject({ action: z.literal("setup_totp") }),
   z.strictObject({ action: z.literal("confirm_totp"), code: signinCode }),
 ])
@@ -23,11 +34,22 @@ export const reauthenticationRequest = z.discriminatedUnion("action", [
 export type ReauthenticationRequest = z.infer<typeof reauthenticationRequest>
 
 export const reauthenticationMethods = z.object({
-  methods: z.array(z.enum(["passkey", "totp"])),
+  methods: z.array(z.enum(["passkey", "totp", "password_totp"])),
 })
 
 export const reauthenticationPasskey = passkeyChallenge.extend({
   step: z.literal("assert_passkey"),
+})
+
+// Cognito checks the password and the authenticator code, so an authenticator whose secret was
+// never saved still verifies. The password step answers that it now wants the code.
+export const reauthenticationPasswordFlow = z.object({
+  step: z.literal("password"),
+  flow_id: flowHandle,
+})
+export const reauthenticationCodeFlow = z.object({
+  step: z.literal("totp"),
+  flow_id: flowHandle,
 })
 
 export const reauthenticated = z.object({

@@ -14,6 +14,7 @@ const errors: Record<string, string> = {
   authentication_rejected: "Your passkey could not be verified. Try again.",
   incorrect_code:
     "This code didn’t work. Wait for the next code in your authenticator app and try again.",
+  incorrect_password: "That password didn’t match. Try again.",
   passkey_not_verified: "Your passkey could not be verified. Try again.",
   sign_in_expired: "The passkey prompt expired. Try again.",
   rate_limited: "Too many attempts. Wait before trying again.",

@@ -17,22 +17,28 @@ import {
 
 import { Group, Heading, Text } from "@/components/overview/overview-aria"
 import { formatWaitlistDate, type WaitlistEntry } from "@/lib/waitlist-contract"
+import { waitlistDeleteButton } from "./waitlist-delete-dialog"
 
 import { WaitlistStatusBadge } from "./waitlist-table"
 
 export function WaitlistEntryPanel({
   entry,
   canAdmit,
+  canDelete,
   busy,
   close,
   openAdmission,
+  openDelete,
 }: {
   entry: WaitlistEntry
   canAdmit: boolean
+  canDelete: boolean
   busy: boolean
   close: () => void
   openAdmission: () => void
+  openDelete: () => void
 }) {
+  const canMarkJoined = canAdmit && entry.status === "confirmed"
   const details = [
     { label: "Email", value: entry.email, icon: Mail },
     {
@@ -141,15 +147,27 @@ export function WaitlistEntryPanel({
         </Group>
       </Group>
 
-      {canAdmit && entry.status === "confirmed" && (
+      {(canMarkJoined || canDelete) && (
         <SheetFooter className="mt-0 flex shrink-0 flex-col border-t border-[#91b2a580] pt-3">
-          <PillPrimaryAction
-            onPress={openAdmission}
-            isDisabled={busy}
-            className="w-full"
-          >
-            Mark as joined
-          </PillPrimaryAction>
+          {canMarkJoined && (
+            <PillPrimaryAction
+              onPress={openAdmission}
+              isDisabled={busy}
+              className="w-full"
+            >
+              Mark as joined
+            </PillPrimaryAction>
+          )}
+          {canDelete && (
+            <Button
+              variant="destructive"
+              onPress={openDelete}
+              isDisabled={busy}
+              className={waitlistDeleteButton}
+            >
+              Delete
+            </Button>
+          )}
         </SheetFooter>
       )}
     </Card>

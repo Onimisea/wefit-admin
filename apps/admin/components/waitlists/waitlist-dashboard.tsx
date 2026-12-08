@@ -35,6 +35,7 @@ import {
 } from "@/lib/waitlist-contract"
 
 import { WaitlistAdmissionDialog } from "./waitlist-admission-dialog"
+import { WaitlistDeleteDialog } from "./waitlist-delete-dialog"
 import {
   sendWaitlistRequest,
   waitlistIssue,
@@ -62,13 +63,15 @@ export function WaitlistDashboard({
   initial,
   metrics,
   permissions,
+  canDelete = false,
 }: {
   initial: { page: WaitlistPage | null; error: string | null; asOf: number }
   metrics: Overview["waitlist"]
   permissions?: WaitlistPermissions
+  canDelete?: boolean
 }) {
   const requestReauthentication = useReauthentication()
-  const refreshDashboard = useDashboardRefresh()
+  const refreshDashboard = useDashboardRefresh() ?? (() => {})
   const [page, setPage] = useState(initial.page)
   const [unfilteredPage, setUnfilteredPage] = useState(initial.page)
   const [serverPage, setServerPage] = useState(initial.page)
@@ -81,6 +84,8 @@ export function WaitlistDashboard({
   const [search, setSearch] = useState("")
   const [busy, setBusy] = useState(false)
   const [admissionOpen, setAdmissionOpen] = useState(false)
+  const [deleting, setDeleting] = useState<WaitlistEntry>()
+  const [deletedIds, setDeletedIds] = useState(() => new Set<string>())
   const [announcement, setAnnouncement] = useState("")
   const joined = metrics?.joined_group?.value
   const [admissions, setAdmissions] = useState({ baseline: joined, count: 0 })
@@ -92,7 +97,12 @@ export function WaitlistDashboard({
   if (admissions.baseline !== joined)
     setAdmissions({ baseline: joined, count: 0 })
   const position = positions.at(-1)!
-  const items = page?.items ?? []
+  const retained = (entry: WaitlistEntry) => !deletedIds.has(entry.id)
+  const items = page?.items.filter(retained) ?? []
+  const snapshot = unfilteredPage && {
+    ...unfilteredPage,
+    items: unfilteredPage.items.filter(retained),
+  }
   const entries = search
     ? items.filter((entry) => matchesWaitlistEntry(entry, search))
     : items
@@ -201,12 +211,13 @@ export function WaitlistDashboard({
     setUnfilteredPage((current) => updatePage(current))
     setAdmissions((current) => ({ ...current, count: current.count + 1 }))
     setAnnouncement("Entry marked as joined.")
-    refreshDashboard?.()
+    refreshDashboard()
     if (status) void load(status, positions, true)
   }
 
   function refreshStale(code: string) {
     setAdmissionOpen(false)
+    setDeleting(undefined)
     if (code === "reauthentication_required") {
       setSelected(undefined)
       setPage(null)
@@ -219,6 +230,14 @@ export function WaitlistDashboard({
     void load(status, positions, true)
   }
 
+  function applyDelete(entry: WaitlistEntry) {
+    setDeletedIds((current) => new Set(current).add(entry.id))
+    setDeleting(undefined)
+    setDrawerOpen(false)
+    setAnnouncement("Waitlist entry deleted.")
+    refreshDashboard()
+  }
+
   const end = position.offset + items.length
   const resultTotal = page?.next_cursor ? total : end
   const paginationButton =
@@ -229,7 +248,7 @@ export function WaitlistDashboard({
       <Group className="desktop-lg:gap-5 flex min-w-0 flex-col gap-4">
         <WaitlistMetrics
           metrics={metrics}
-          snapshot={unfilteredPage}
+          snapshot={snapshot}
           asOf={initial.asOf}
           joinedTotal={joinedTotal}
         />
@@ -411,9 +430,11 @@ export function WaitlistDashboard({
           <WaitlistEntryPanel
             entry={selected}
             canAdmit={(page?.can_admit ?? permissions?.admit) !== false}
+            canDelete={canDelete}
             busy={busy}
             close={() => setDrawerOpen(false)}
             openAdmission={() => setAdmissionOpen(true)}
+            openDelete={() => setDeleting(selected)}
           />
           {admissionOpen && (
             <WaitlistAdmissionDialog
@@ -421,6 +442,14 @@ export function WaitlistDashboard({
               entry={selected}
               close={() => setAdmissionOpen(false)}
               onAdmitted={applyAdmission}
+              onStale={refreshStale}
+            />
+          )}
+          {deleting && (
+            <WaitlistDeleteDialog
+              entry={deleting}
+              close={() => setDeleting(undefined)}
+              onDeleted={applyDelete}
               onStale={refreshStale}
             />
           )}

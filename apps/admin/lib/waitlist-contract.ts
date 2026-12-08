@@ -60,9 +60,14 @@ export const waitlistPatchInput = z.strictObject({
     ),
 })
 
+export const waitlistCodeStepUp = z.object({
+  step: z.enum(["password", "totp"]),
+  flow_id: flowHandle,
+})
+
 export const waitlistStepUp = z.discriminatedUnion("step", [
   passkeyChallenge.extend({ step: z.literal("assert_passkey") }),
-  z.object({ step: z.enum(["password", "totp"]), flow_id: flowHandle }),
+  waitlistCodeStepUp,
 ])
 
 export const waitlistRequest = z.discriminatedUnion("action", [
