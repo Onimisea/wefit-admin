@@ -1,11 +1,19 @@
 "use client"
 
+import { Field, FieldContent, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
-import { PillFormSubmit } from "@workspace/ui/components/pill-form-controls"
+import {
+  PillFormSubmit,
+  pillFieldClassName,
+  pillFieldLabelClassName,
+  pillInputClassName,
+} from "@workspace/ui/components/pill-form-controls"
+import { cn } from "@workspace/ui/lib/utils"
 import { useState } from "react"
-import { Form, Label, TextField } from "react-aria-components"
+import { Form, TextField } from "react-aria-components"
 
 import { signinCode } from "@/lib/signin-contract"
+import { AuthenticatorCodeField } from "./authenticator-code-form"
 
 export function PasswordCodeForm({
   pending,
@@ -34,29 +42,27 @@ export function PasswordCodeForm({
         isRequired
         isDisabled={pending}
       >
-        <Label className="mb-1 block">Password</Label>
-        <Input
-          autoComplete="current-password"
-          maxLength={256}
-          className="h-11"
-        />
+        <Field>
+          <FieldLabel className={cn(pillFieldLabelClassName, "mx-0 text-left")}>
+            Password
+          </FieldLabel>
+          <FieldContent className={pillFieldClassName}>
+            <Input
+              className={pillInputClassName}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="Enter password"
+              maxLength={256}
+            />
+          </FieldContent>
+        </Field>
       </TextField>
-      <TextField
-        name="code"
+      <AuthenticatorCodeField
         value={code}
         onChange={setCode}
-        isRequired
-        isDisabled={pending}
-      >
-        <Label className="mb-1 block">Authenticator code</Label>
-        <Input
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          className="h-11"
-        />
-      </TextField>
+        disabled={pending}
+      />
       <PillFormSubmit isPending={pending}>Verify</PillFormSubmit>
     </Form>
   )
