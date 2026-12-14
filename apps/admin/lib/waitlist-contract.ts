@@ -2,12 +2,7 @@ import { z } from "zod"
 
 import { adminTimeZone, formatAdminDate, formatAdminTime } from "./admin-date"
 
-import {
-  flowHandle,
-  passkeyChallenge,
-  signinCompletion,
-  signinPassword,
-} from "./signin-contract"
+import { signinCode, signinPassword } from "./signin-contract"
 
 export const waitlistStatus = z.enum(["confirmed", "joined_group"])
 export type WaitlistStatus = z.infer<typeof waitlistStatus>
@@ -15,37 +10,61 @@ export const waitlistStatusLabel = {
   confirmed: "Awaiting group",
   joined_group: "Joined group",
 } satisfies Record<WaitlistStatus, string>
-export const waitlistPageSize = 20
+export const waitlistPageSizes = [20, 50, 100] as const
+export const defaultWaitlistPageSize = waitlistPageSizes[0]
+export const waitlistPageSize = z.literal(waitlistPageSizes)
+export type WaitlistPageSize = z.infer<typeof waitlistPageSize>
+export const waitlistSort = z.enum(["-created", "created", "email", "-email"])
+export type WaitlistSort = z.infer<typeof waitlistSort>
+export const waitlistSearchMaxLength = 254
 
-const id = z.uuidv7()
+const id = z.uuid()
 const revision = z.int().positive()
-const timestamp = z.int().nonnegative().max(8_640_000_000_000)
-const cursor = z.string().min(1).max(2048)
+const timestamp = z.iso.datetime({ offset: true })
+const pageNumber = z.int().min(1).max(1_000_000)
 export const waitlistWhatsApp = z.string().regex(/^\+[1-9]\d{7,14}$/)
 
+// A damaged entry is listed and flagged, so what a person wrote is not checked again here.
 export const waitlistEntry = z.object({
   id,
-  revision,
+  revision: z.int(),
   status: waitlistStatus,
-  email: z.string().min(3).max(254),
-  whatsapp_number: waitlistWhatsApp,
-  full_name: z.string().min(1),
-  wellness_goal: z.string().min(1),
+  email: z.string(),
+  whatsapp_number: z.string(),
+  full_name: z.string(),
+  wellness_goal: z.string(),
   created_at: timestamp,
-  updated_at: timestamp.optional(),
-  email_verified_at: timestamp.optional(),
-  group_joined_at: timestamp.nullish(),
+  updated_at: timestamp,
+  email_verified_at: timestamp,
+  group_joined_at: timestamp.nullable(),
+  damaged: z.boolean(),
 })
 
 export const waitlistPage = z.object({
-  items: z.array(waitlistEntry).max(waitlistPageSize),
-  next_cursor: cursor.nullable(),
-  can_admit: z.boolean().optional(),
+  items: z.array(waitlistEntry).max(Math.max(...waitlistPageSizes)),
+  pagination: z.object({
+    page: pageNumber,
+    limit: waitlistPageSize,
+    total: z.int().nonnegative(),
+    total_pages: z.int().nonnegative(),
+    has_next: z.boolean(),
+    has_previous: z.boolean(),
+  }),
 })
 
 export const waitlistListInput = z.strictObject({
   status: waitlistStatus.optional(),
-  cursor: cursor.optional(),
+  search: z
+    .string()
+    .trim()
+    .max(waitlistSearchMaxLength)
+    .regex(/^[^\u0000]*$/)
+    .optional(),
+  sort: waitlistSort.optional(),
+  page: pageNumber.optional(),
+  limit: waitlistPageSize.optional(),
+  /** Set on what the portal reads for itself, so it adds no line to the record. */
+  background: z.literal(true).optional(),
 })
 
 export const waitlistPatchInput = z.strictObject({
@@ -62,40 +81,20 @@ export const waitlistPatchInput = z.strictObject({
     ),
 })
 
-export const waitlistCodeStepUp = z.object({
-  step: z.enum(["password", "totp"]),
-  flow_id: flowHandle,
-})
-
-export const waitlistStepUp = z.discriminatedUnion("step", [
-  passkeyChallenge.extend({ step: z.literal("assert_passkey") }),
-  waitlistCodeStepUp,
-])
-
 export const waitlistRequest = z.discriminatedUnion("action", [
   waitlistListInput.extend({ action: z.literal("list") }),
   waitlistPatchInput.extend({ action: z.literal("patch") }),
+  // Deleting verifies the person again, with their password and a code.
   z.strictObject({
-    action: z.literal("start_delete"),
-    id,
-    method: z.enum(["passkey", "password_totp"]),
-  }),
-  z.strictObject({
-    action: z.literal("confirm_delete"),
+    action: z.literal("delete"),
     id,
     revision,
-    answer: z.union([
-      signinCompletion,
-      z.strictObject({
-        step: z.literal("password"),
-        flow_id: flowHandle,
-        password: signinPassword,
-      }),
-    ]),
+    password: signinPassword,
+    code: signinCode,
   }),
 ])
 
-export const waitlistGrant = z.object({ grant: flowHandle })
+export const waitlistDeleted = z.object({ deleted: z.literal(true) })
 
 export type WaitlistEntry = z.infer<typeof waitlistEntry>
 export type WaitlistPage = z.infer<typeof waitlistPage>
@@ -133,13 +132,14 @@ export function summarizeRetainedWaitlist(
   page: WaitlistPage | null,
   asOf: number
 ) {
-  // A cursor means the first page is only a subset of the retained entries.
-  if (page?.next_cursor !== null) return undefined
+  // More pages mean this one is only a subset of the retained entries.
+  if (!page || page.pagination.has_previous || page.pagination.has_next)
+    return undefined
 
   const today = lagosDay.format(asOf)
   return {
     today: page.items.filter(
-      (entry) => lagosDay.format(entry.created_at * 1000) === today
+      (entry) => lagosDay.format(Date.parse(entry.created_at)) === today
     ).length,
     total: page.items.length,
     joined: page.items.filter((entry) => entry.status === "joined_group")
@@ -147,7 +147,7 @@ export function summarizeRetainedWaitlist(
   }
 }
 
-export function formatWaitlistDate(seconds: number, includeTimezone = false) {
-  const timestamp = seconds * 1000
+export function formatWaitlistDate(at: string, includeTimezone = false) {
+  const timestamp = Date.parse(at)
   return `${formatAdminDate(timestamp)}, ${formatAdminTime(timestamp)}${includeTimezone ? " WAT" : ""}`
 }

@@ -1,7 +1,5 @@
 import { z } from "zod"
 
-import { waitlistWhatsApp } from "./waitlist-contract"
-
 export const overviewPeriod = z.enum(["daily", "weekly", "monthly", "yearly"])
 export type OverviewPeriod = z.infer<typeof overviewPeriod>
 
@@ -19,10 +17,12 @@ const trend = z
   )
   .max(52)
 
+const moment = z.iso.datetime({ offset: true })
+
 export const overviewResponse = z.object({
-  generated_at: z.iso.datetime(),
+  generated_at: moment,
   timezone: z.literal("Africa/Lagos"),
-  viewer: z.object({ name: z.string().min(1), role: z.string().min(1) }),
+  // The API sends none yet; the toolbar shows an empty list until it does.
   notifications: z
     .object({
       unread_count: z.int().nonnegative(),
@@ -31,51 +31,37 @@ export const overviewResponse = z.object({
           z.object({
             id: z.string().min(1),
             title: z.string().min(1),
-            created_at: z.iso.datetime(),
+            created_at: moment,
             read: z.boolean(),
           })
         )
         .max(5),
     })
     .optional(),
-  waitlist: z
-    .object({
-      daily_joins: metric,
-      total: metric,
-      joined_group: metric.optional(),
-      trend,
-      recent: z
-        .array(
-          z.object({
-            id: z.string().min(1),
-            full_name: z.string().min(1),
-            whatsapp_number: waitlistWhatsApp.optional(),
-            whatsapp_masked: z.string().regex(/^\+\d{1,3} [• ]+\d{4}$/u),
-          })
-        )
-        .max(5)
-        .optional(),
-    })
-    .optional(),
-  members: z
-    .object({
-      daily_signups: metric,
-      total_signups: metric,
-      daily_subscriptions: metric.nullable(),
-      subscribed_members: metric.nullable(),
-      trend,
-      recent: z
-        .array(
-          z.object({
-            id: z.string().min(1),
-            email: z.email(),
-            joined_at: z.iso.datetime(),
-          })
-        )
-        .max(5)
-        .optional(),
-    })
-    .optional(),
+  waitlist: z.object({
+    daily_joins: metric,
+    total: metric,
+    joined_group: metric,
+    trend,
+    // A damaged entry is shown as it is, so its text is not checked further.
+    recent: z
+      .array(
+        z.object({
+          id: z.uuid(),
+          full_name: z.string(),
+          whatsapp_number: z.string(),
+        })
+      )
+      .max(5),
+  }),
+  users: z.object({
+    daily_signups: metric,
+    total_signups: metric,
+    trend,
+    recent: z
+      .array(z.object({ id: z.uuid(), email: z.string(), joined_at: moment }))
+      .max(5),
+  }),
 })
 
 export type Overview = z.infer<typeof overviewResponse>

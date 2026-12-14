@@ -1,55 +1,46 @@
-import { toast, type Id } from "react-toastify"
+import type { z } from "zod"
 
 import {
   authenticatedSignin,
-  passkeyAssertion,
-  signinResult,
+  resetDone,
+  resetStarted,
+  signinStep,
   type SigninCompletion,
   type SigninRequest,
-  type SigninResult,
 } from "./signin-contract"
 
 const unavailable = "Admin signin is currently unavailable."
-
-// Confirmations use the success toast; setup instructions use the warning toast.
-const outcomes: Record<
-  Exclude<SigninResult["result"], "passkey_ready">,
-  { message: string; confirmed: boolean }
-> = {
-  code_required: {
-    confirmed: true,
-    message:
-      "Password accepted. Enter the 6-digit code from your authenticator app.",
-  },
-  setup_passkey: {
-    confirmed: false,
-    message:
-      "No passkey is set up for this email. Sign in with your password and authenticator code, then add a passkey. No account? Contact a super admin.",
-  },
-  setup_totp: {
-    confirmed: false,
-    message:
-      "No authenticator app is set up for this account. Sign in with your passkey, then add an authenticator app.",
-  },
-}
+export const noStaffAccess = "This account has no staff access."
 
 // Sign-in refusals the API names, and what to tell the person instead of "unavailable".
 const refusalMessages: Record<string, string> = {
   account_not_found:
     "No account uses this email. Ask a super admin for an invitation.",
   incorrect_password: "That password is incorrect. Try again.",
-  account_suspended: "This account is suspended. Contact a super admin.",
+  account_locked:
+    "This account is suspended for 6 hours after 5 wrong passwords. Try again later.",
   account_unavailable:
     "This account can't sign in right now. Contact a super admin.",
-  setup_incomplete:
-    "This account's setup isn't finished. Use your invitation link to finish it.",
+  invitation_expired:
+    "Your invitation has expired. Ask a super admin to send a new one.",
   recovery_in_progress:
     "Account recovery is in progress for this account. Contact a super admin.",
-  sign_in_expired: "This sign-in expired. Start again.",
-  passkey_not_verified:
-    "Your passkey couldn't be verified. Try again or use password + authenticator code.",
-  incorrect_code:
-    "That authenticator code is incorrect or has expired. Enter your password to try again.",
+  step_expired: "This sign-in expired. Start again.",
+  incorrect_authenticator_code:
+    "That code is incorrect or has already been used. Wait for a new one and try again.",
+  incorrect_code: "That code is incorrect. Try again.",
+  weak_password:
+    "Use 8 to 64 characters with an uppercase letter, a lowercase letter, a number and a symbol.",
+  leaked_password:
+    "That password has appeared in a data breach elsewhere. Choose a different one.",
+  password_unchanged: "Choose a password different from the temporary one.",
+  password_check_unavailable:
+    "We couldn't check that password just now. Try again in a moment.",
+  already_set_up:
+    "Your authenticator is already set up. Sign in with its code.",
+  setup_required:
+    "Set up your authenticator app first. Sign in again to start.",
+  no_staff_access: noStaffAccess,
 }
 
 export class SigninResponseError extends Error {
@@ -74,21 +65,14 @@ async function refusalCode(response: Response) {
     : undefined
 }
 
-/** Asks the server whether the chosen sign-in method is set up for this account. */
-export async function postSignin(
-  path: string,
-  body: unknown,
-  credentials: RequestCredentials
-) {
+async function post(path: string, body: unknown) {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    credentials,
+    credentials: "same-origin",
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(
-      path === "/api/signin/invitation" ? 26_000 : 12_000
-    ),
+    signal: AbortSignal.timeout(12_000),
     body: JSON.stringify(body),
   })
   if (!response.ok)
@@ -101,124 +85,59 @@ export async function postSignin(
 }
 
 export async function startSignin(body: SigninRequest) {
-  return signinResult.parse(await postSignin("/api/signin", body, "omit"))
+  return signinStep.parse(await post("/api/signin", body))
 }
 
-async function completeSignin(body: SigninCompletion) {
-  authenticatedSignin.parse(
-    await postSignin("/api/signin/complete", body, "same-origin")
-  )
-}
-
-export function finishTotpSignin(flowId: string, code: string) {
-  return completeSignin({ step: "totp", flow_id: flowId, code })
-}
-
-class PasskeySigninError extends Error {}
-
-type CompleteSignin = (body: SigninCompletion) => Promise<void>
-
-export async function getPasskeyAssertion(
-  challenge: Extract<SigninResult, { result: "passkey_ready" }>
+export async function completeSignin<T>(
+  body: SigninCompletion,
+  reply: z.ZodType<T>
 ) {
-  if (
-    typeof globalThis.PublicKeyCredential?.parseRequestOptionsFromJSON !==
-    "function"
-  )
-    throw new PasskeySigninError(
-      "This browser can’t open the passkey prompt. Use password + authenticator code."
-    )
-
-  const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(
-    challenge.public_key
-  )
-  const credential = await navigator.credentials.get({ publicKey })
-  if (!(credential instanceof PublicKeyCredential))
-    throw new PasskeySigninError(
-      "No passkey was selected. Try again or use password + authenticator code."
-    )
-
-  return passkeyAssertion.parse(credential.toJSON())
+  return reply.parse(await post("/api/signin/complete", body))
 }
 
-export async function finishPasskeySignin(
-  challenge: Extract<SigninResult, { result: "passkey_ready" }>,
-  onVerifying: () => void,
-  complete: CompleteSignin = completeSignin
+export function finishSignin(body: SigninCompletion) {
+  return completeSignin(body, authenticatedSignin)
+}
+
+export function changePassword(stepToken: string, password: string) {
+  return completeSignin(
+    { step: "password", step_token: stepToken, password },
+    signinStep
+  )
+}
+
+export function forgotPassword(email: string) {
+  return completeSignin({ step: "forgot", email }, resetStarted)
+}
+
+export function resetPassword(
+  step_token: string,
+  code: string,
+  password: string
 ) {
-  const assertion = await getPasskeyAssertion(challenge)
-  onVerifying()
-  try {
-    await complete({
-      step: "passkey",
-      flow_id: challenge.flow_id,
-      credential: assertion,
-    })
-  } catch (error) {
-    if (
-      error instanceof SigninResponseError &&
-      [404, 409].includes(error.status)
-    )
-      throw error
-    throw new PasskeySigninError(
-      completionErrorMessage(
-        error,
-        "We couldn’t verify your passkey. Try again or use password + authenticator code."
-      )
-    )
-  }
-}
-
-export function passkeySigninErrorMessage(error: unknown) {
-  if (error instanceof PasskeySigninError) return error.message
-  if (error instanceof DOMException && error.name === "NotAllowedError")
-    return "Passkey signin was cancelled or timed out. Try again or use password + authenticator code."
-  return signinErrorMessage(error)
-}
-
-export function totpSigninErrorMessage(error: unknown) {
-  return completionErrorMessage(
-    error,
-    "The authenticator code was incorrect or the signin expired. Enter your password to try again."
+  return completeSignin(
+    { step: "reset", step_token, code, password },
+    resetDone
   )
 }
 
-function completionErrorMessage(error: unknown, rejectedMessage: string) {
-  if (error instanceof SigninResponseError && !error.code) {
-    if (error.status === 403) return "This account has no staff access."
-    if (error.status === 401) return rejectedMessage
-  }
-  return signinErrorMessage(error)
-}
-
-export function notifySigninResult(
-  result: Exclude<SigninResult["result"], "passkey_ready">
-) {
-  const { message, confirmed } = outcomes[result]
-  if (confirmed) toast.success(message, { role: "status" })
-  else toast.warning(message)
-}
-
-export function signinProgress() {
-  let id: Id | undefined
-
-  return {
-    show(message: string) {
-      if (id === undefined) id = toast.loading(message, { role: "status" })
-      // A delayed update can show the toast again after the request ends.
-      else toast.update(id, { render: message, delay: null })
-    },
-    dismiss() {
-      if (id !== undefined) toast.dismiss(id)
-    },
-  }
+/** The step is over: the person has to start again with their password. */
+export function signinEnded(error: unknown) {
+  return (
+    error instanceof SigninResponseError &&
+    [
+      "step_expired",
+      "account_locked",
+      "already_set_up",
+      "setup_required",
+    ].includes(error.code ?? "")
+  )
 }
 
 export function signinErrorMessage(error: unknown) {
   if (error instanceof SigninResponseError) {
     const refusal = error.code && refusalMessages[error.code]
     if (refusal) return refusal
-    if (error.status === 401) return "The email or password is incorrect."
     if (error.status === 422) return "Check what you entered and try again."
     if (error.status === 429) {
       const seconds = error.retryAfter

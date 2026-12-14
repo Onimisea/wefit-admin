@@ -14,6 +14,8 @@ import {
 } from "@workspace/ui/components/popover"
 import { Separator } from "@workspace/ui/components/separator"
 import { Bell, ChevronDown, UserRound } from "lucide-react"
+import Link from "next/link"
+import type { ComponentProps } from "react"
 import { Dialog, Group, Text } from "react-aria-components"
 
 import type { Overview } from "@/lib/overview-contract"
@@ -96,7 +98,14 @@ export function OverviewToolbar({
           <ChevronDown aria-hidden="true" className="size-4" />
         </Button>
         <DropdownMenu className="w-44">
-          <DropdownMenuItem isDisabled textValue="Profile">
+          <DropdownMenuItem
+            href="/profile"
+            textValue="Profile"
+            // Always an anchor, as the item has an href.
+            render={(props) => (
+              <Link {...(props as ComponentProps<typeof Link>)} />
+            )}
+          >
             <UserRound aria-hidden="true" />
             Profile
           </DropdownMenuItem>

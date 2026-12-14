@@ -1,8 +1,7 @@
 import { cookies } from "next/headers"
 
 import { waitlistRequest } from "@/lib/waitlist-contract"
-import { flowHandle } from "@/lib/signin-contract"
-import { adminSessionCookie } from "@/lib/server/admin-session"
+import { adminSessionCookie, sessionToken } from "@/lib/server/admin-session"
 import { json, readSigninRequest } from "@/lib/server/signin-http"
 import { runWaitlistRequest, waitlistError } from "@/lib/server/waitlists"
 
@@ -12,7 +11,7 @@ export async function POST(request: Request) {
   const input = waitlistRequest.safeParse(body)
   if (!input.success) return json({ error: "invalid_request" }, 422)
 
-  const handle = flowHandle.safeParse(
+  const handle = sessionToken.safeParse(
     (await cookies()).get(adminSessionCookie)?.value
   )
   if (!handle.success) return json({ error: "session_expired" }, 401)

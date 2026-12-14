@@ -1,62 +1,30 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Button } from "@workspace/ui/components/button"
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@workspace/ui/components/field"
-import { Input } from "@workspace/ui/components/input"
+import { FieldDescription } from "@workspace/ui/components/field"
 import {
   PillFormSubmit,
   PillFormTextAction,
-  pillFieldClassName,
-  pillFieldLabelClassName,
-  pillInputClassName,
 } from "@workspace/ui/components/pill-form-controls"
-import { cn } from "@workspace/ui/lib/utils"
-import { Eye, EyeOff, Info } from "lucide-react"
-import { useRouter } from "next/navigation"
-import { useId, useState } from "react"
+import { Info } from "lucide-react"
+import { useState } from "react"
 import { Form, Heading, Text } from "react-aria-components"
 import { useForm } from "react-hook-form"
 import { toast } from "react-toastify"
 import { z } from "zod"
 
+import { signinErrorMessage, startSignin } from "@/lib/signin-client"
 import {
-  finishPasskeySignin,
-  finishTotpSignin,
-  notifySigninResult,
-  passkeySigninErrorMessage,
-  signinErrorMessage,
-  signinProgress,
-  startSignin,
-  totpSigninErrorMessage,
-} from "@/lib/signin-client"
-import { invitationUnavailable } from "@/lib/invitation-client"
-import {
+  backupCode,
+  chosenPassword,
+  emailedCode,
   signinCode,
-  signinPassword,
+  signinRequest,
   workEmail,
-  type SigninCompletion,
-  type SigninRequest,
-  type SigninResult,
+  type SigninStep,
 } from "@/lib/signin-contract"
 
-// The password stays exactly as typed; it is only required for the password method.
-const signinForm = z.object({
-  email: workEmail,
-  password: z.string(),
-  code: z.string(),
-})
-
-const passwordSigninForm = signinForm.extend({ password: signinPassword })
-const totpSigninForm = signinForm.extend({ code: signinCode })
-export const signinFieldWidth = "signin-split:max-w-none mobile-xl:max-w-[50vw]"
+import { SigninField, signinFieldWidth } from "./signin-fields"
 
 export function SigninIntro() {
   return (
@@ -76,58 +44,27 @@ export function SigninIntro() {
         elementType="p"
         className="mt-3 text-base leading-snug md:text-xl lg:mt-5 xl:text-2xl"
       >
-        Enter your work email to continue.
+        Sign in with your work email and password.
       </Text>
     </>
   )
 }
 
-type InvitationSignin = {
-  email: string
-  method?: SigninRequest["method"]
-  totpFlowId?: string
-  start: (request: SigninRequest) => Promise<SigninResult>
-  complete: (answer: SigninCompletion) => Promise<void>
-  onUnavailable: () => void
-}
-
-export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
-  const router = useRouter()
-  const emailId = useId()
-  const errorId = emailId + "-error"
-  const passwordFieldsId = useId()
-  const [usesPassword, setUsesPassword] = useState(
-    invitation?.method === "password_totp"
-  )
-  const [passwordVisible, setPasswordVisible] = useState(false)
-  const [totpFlowId, setTotpFlowId] = useState<string | null>(
-    invitation?.totpFlowId ?? null
-  )
-  const needsCode = totpFlowId !== null
-  const passwordId = passwordFieldsId + "-password"
-  const passwordErrorId = passwordId + "-error"
-  const codeId = passwordFieldsId + "-code"
-  const codeErrorId = codeId + "-error"
+export function PasswordForm({
+  onNext,
+  onForgot,
+}: {
+  onNext: (step: SigninStep) => void
+  onForgot: () => void
+}) {
   const {
     register,
     handleSubmit,
-    resetField,
     formState: { errors, isSubmitting },
-  } = useForm<z.infer<typeof signinForm>>({
-    resolver: zodResolver(
-      usesPassword
-        ? needsCode
-          ? totpSigninForm
-          : passwordSigninForm
-        : signinForm
-    ),
-    defaultValues: { email: invitation?.email ?? "", password: "", code: "" },
+  } = useForm({
+    resolver: zodResolver(signinRequest),
+    defaultValues: { email: "", password: "" },
   })
-
-  function resetTotpChallenge() {
-    resetField("code")
-    setTotpFlowId(null)
-  }
 
   return (
     <Form
@@ -135,207 +72,43 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
       method="post"
       validationBehavior="aria"
       className="mt-6 grid grid-cols-1 gap-3"
-      onSubmit={handleSubmit(async ({ email, password, code }) => {
-        const progress = signinProgress()
-        if (!usesPassword) progress.show("Preparing passkey…")
+      onSubmit={handleSubmit(async (values) => {
         try {
-          if (totpFlowId !== null) {
-            progress.show(
-              invitation ? "Finishing setup…" : "Verifying authenticator code…"
-            )
-            if (invitation)
-              await invitation.complete({
-                step: "totp",
-                flow_id: totpFlowId,
-                code,
-              })
-            else await finishTotpSignin(totpFlowId, code)
-            router.replace("/")
-            return
-          }
-          const result = await (invitation?.start ?? startSignin)(
-            usesPassword
-              ? { email, method: "password_totp", password }
-              : { email, method: "passkey" }
-          )
-          if (result.result === "passkey_ready") {
-            progress.show("Confirm with your passkey.")
-            await finishPasskeySignin(
-              result,
-              () =>
-                progress.show(
-                  invitation ? "Finishing setup…" : "Verifying passkey…"
-                ),
-              invitation?.complete
-            )
-            router.replace("/")
-            return
-          }
-          notifySigninResult(result.result)
-          setPasswordVisible(false)
-          if (result.result === "code_required") {
-            resetField("password")
-            setTotpFlowId(result.flow_id)
-          }
+          onNext(await startSignin(values))
         } catch (error) {
-          if (invitation && invitationUnavailable(error)) {
-            invitation.onUnavailable()
-          } else if (needsCode) {
-            resetTotpChallenge()
-            toast.error(totpSigninErrorMessage(error))
-          } else if (usesPassword) toast.error(signinErrorMessage(error))
-          else toast.error(passkeySigninErrorMessage(error))
-        } finally {
-          progress.dismiss()
+          toast.error(signinErrorMessage(error))
         }
       })}
     >
-      <Field data-invalid={Boolean(errors.email)} className={signinFieldWidth}>
-        <FieldLabel
-          htmlFor={emailId}
-          className={cn(pillFieldLabelClassName, "mx-0 text-left")}
-        >
-          Work email
-        </FieldLabel>
-        <FieldContent
-          className={cn(
-            pillFieldClassName,
-            "mobile-xl:flex-col mobile-xl:rounded-[1.75rem] md:flex-row md:rounded-full"
-          )}
-        >
-          <Input
-            {...register("email", { onChange: resetTotpChallenge })}
-            id={emailId}
-            type="email"
-            autoComplete="username"
-            placeholder="name@wefitwow.com"
-            required
-            readOnly={isSubmitting || Boolean(invitation)}
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email && errorId}
-            className={cn(pillInputClassName, "md:w-auto md:flex-1")}
-          />
-          {!usesPassword && (
-            <PillFormSubmit
-              className="w-full md:w-auto"
-              isPending={isSubmitting}
-            >
-              Continue with passkey
-            </PillFormSubmit>
-          )}
-        </FieldContent>
-        <FieldError
-          id={errorId}
-          errors={[errors.email]}
-          className="text-left"
-        />
-      </Field>
-      <FieldGroup
-        id={passwordFieldsId}
-        hidden={!usesPassword}
-        className={cn("gap-3", signinFieldWidth)}
-      >
-        {usesPassword && !needsCode && (
-          <>
-            <Field data-invalid={Boolean(errors.password)}>
-              <FieldLabel
-                htmlFor={passwordId}
-                className={cn(pillFieldLabelClassName, "mx-0 text-left")}
-              >
-                Password
-              </FieldLabel>
-              <FieldContent
-                className={cn(pillFieldClassName, "flex-row rounded-full")}
-              >
-                <Input
-                  {...register("password")}
-                  id={passwordId}
-                  type={passwordVisible ? "text" : "password"}
-                  autoComplete="current-password"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="Enter password"
-                  aria-invalid={Boolean(errors.password)}
-                  aria-describedby={errors.password && passwordErrorId}
-                  className={pillInputClassName}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={
-                    passwordVisible ? "Hide password" : "Show password"
-                  }
-                  aria-controls={passwordId}
-                  className="size-11 rounded-full text-wefit-lime"
-                  onPress={() => setPasswordVisible(!passwordVisible)}
-                >
-                  {passwordVisible ? (
-                    <EyeOff aria-hidden="true" />
-                  ) : (
-                    <Eye aria-hidden="true" />
-                  )}
-                </Button>
-              </FieldContent>
-              <FieldError
-                id={passwordErrorId}
-                errors={[errors.password]}
-                className="text-left"
-              />
-            </Field>
-            <PillFormSubmit isPending={isSubmitting}>
-              Continue with password
-            </PillFormSubmit>
-          </>
-        )}
-        {usesPassword && needsCode && (
-          <>
-            <Field data-invalid={Boolean(errors.code)}>
-              <FieldLabel
-                htmlFor={codeId}
-                className={cn(pillFieldLabelClassName, "mx-0 text-left")}
-              >
-                Authenticator code
-              </FieldLabel>
-              <FieldContent className={pillFieldClassName}>
-                <Input
-                  {...register("code")}
-                  id={codeId}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="Enter code"
-                  maxLength={6}
-                  autoFocus
-                  aria-invalid={Boolean(errors.code)}
-                  aria-describedby={errors.code && codeErrorId}
-                  readOnly={isSubmitting}
-                  className={pillInputClassName}
-                />
-              </FieldContent>
-              <FieldError
-                id={codeErrorId}
-                errors={[errors.code]}
-                className="text-left"
-              />
-            </Field>
-            <PillFormSubmit isPending={isSubmitting}>Sign in</PillFormSubmit>
-          </>
-        )}
-      </FieldGroup>
+      <SigninField
+        {...register("email")}
+        label="Work email"
+        type="email"
+        autoComplete="username"
+        placeholder="name@wefitwow.com"
+        required
+        readOnly={isSubmitting}
+        error={errors.email}
+      />
+      <SigninField
+        {...register("password")}
+        label="Password"
+        secret
+        autoComplete="current-password"
+        autoCapitalize="none"
+        spellCheck={false}
+        placeholder="Enter password"
+        error={errors.password}
+      />
+      <PillFormSubmit className={signinFieldWidth} isPending={isSubmitting}>
+        Sign in
+      </PillFormSubmit>
       <PillFormTextAction
-        aria-controls={passwordFieldsId}
-        aria-expanded={usesPassword}
-        className="h-auto w-fit max-w-full justify-self-start px-0 text-left whitespace-normal"
+        className={textActionClassName}
         isDisabled={isSubmitting}
-        onPress={() => {
-          setUsesPassword(!usesPassword)
-          setPasswordVisible(false)
-          resetTotpChallenge()
-        }}
+        onPress={onForgot}
       >
-        {usesPassword
-          ? "Use passkey instead"
-          : "Use password + authenticator code"}
+        Forgot password?
       </PillFormTextAction>
       <FieldDescription className="flex items-center gap-2 text-sm text-white/90 lg:gap-3 lg:text-base">
         <Info
@@ -344,6 +117,242 @@ export function SigninForm({ invitation }: { invitation?: InvitationSignin }) {
         />
         Need help? Contact a super admin.
       </FieldDescription>
+    </Form>
+  )
+}
+
+const textActionClassName = "w-fit max-w-full px-0 text-left whitespace-normal"
+
+const codeForm = z.object({ code: signinCode })
+const backupForm = z.object({ code: backupCode })
+
+/** The authenticator code, or one of the saved backup codes in its place. */
+export function CodeForm({
+  submitLabel,
+  onCode,
+  allowBackup = false,
+}: {
+  submitLabel: string
+  onCode: (code: string, backup: boolean) => Promise<void>
+  allowBackup?: boolean
+}) {
+  const [backup, setBackup] = useState(false)
+  const {
+    register,
+    handleSubmit,
+    resetField,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(backup ? backupForm : codeForm),
+    defaultValues: { code: "" },
+  })
+
+  return (
+    <Form
+      aria-label="Verify your code"
+      method="post"
+      validationBehavior="aria"
+      className="grid gap-3"
+      onSubmit={handleSubmit(async ({ code }) => {
+        await onCode(code, backup)
+        resetField("code")
+      })}
+    >
+      <SigninField
+        {...register("code")}
+        key={String(backup)}
+        label={backup ? "Backup code" : "Authenticator code"}
+        inputMode={backup ? "text" : "numeric"}
+        autoComplete="one-time-code"
+        autoCapitalize="none"
+        spellCheck={false}
+        placeholder="Enter code"
+        maxLength={backup ? 10 : 6}
+        autoFocus
+        readOnly={isSubmitting}
+        error={errors.code}
+      />
+      <PillFormSubmit className={signinFieldWidth} isPending={isSubmitting}>
+        {submitLabel}
+      </PillFormSubmit>
+      {allowBackup && (
+        <PillFormTextAction
+          className={textActionClassName}
+          isDisabled={isSubmitting}
+          onPress={() => {
+            resetField("code")
+            setBackup(!backup)
+          }}
+        >
+          {backup ? "Use authenticator code" : "Use a backup code"}
+        </PillFormTextAction>
+      )}
+    </Form>
+  )
+}
+
+const passwordForm = z.object({ password: chosenPassword })
+
+export function NewPasswordForm({
+  onPassword,
+}: {
+  onPassword: (password: string) => Promise<void>
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(passwordForm),
+    defaultValues: { password: "" },
+  })
+
+  return (
+    <Form
+      aria-label="Choose your password"
+      method="post"
+      validationBehavior="aria"
+      className="grid gap-3"
+      onSubmit={handleSubmit(({ password }) => onPassword(password))}
+    >
+      <Heading level={1} className="text-3xl font-bold">
+        Choose a new password
+      </Heading>
+      <Text elementType="p">
+        Your temporary password works once. Choose your own to continue.
+      </Text>
+      <SigninField
+        {...register("password")}
+        label="New password"
+        secret
+        autoComplete="new-password"
+        autoCapitalize="none"
+        spellCheck={false}
+        placeholder="Enter new password"
+        readOnly={isSubmitting}
+        error={errors.password}
+      />
+      <PillFormSubmit className={signinFieldWidth} isPending={isSubmitting}>
+        Save password
+      </PillFormSubmit>
+    </Form>
+  )
+}
+
+const forgotForm = z.object({ email: workEmail })
+
+export function ForgotForm({
+  onSend,
+  onBack,
+}: {
+  onSend: (email: string) => Promise<void>
+  onBack: () => void
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(forgotForm),
+    defaultValues: { email: "" },
+  })
+
+  return (
+    <Form
+      aria-label="Ask for a reset code"
+      method="post"
+      validationBehavior="aria"
+      className="grid gap-3"
+      onSubmit={handleSubmit(({ email }) => onSend(email))}
+    >
+      <Heading level={1} className="text-3xl font-bold">
+        Reset your password
+      </Heading>
+      <Text elementType="p">
+        Enter your work email and we will send you a code.
+      </Text>
+      <SigninField
+        {...register("email")}
+        autoFocus
+        label="Work email"
+        type="email"
+        autoComplete="username"
+        placeholder="name@wefitwow.com"
+        readOnly={isSubmitting}
+        error={errors.email}
+      />
+      <PillFormSubmit className={signinFieldWidth} isPending={isSubmitting}>
+        Send code
+      </PillFormSubmit>
+      <PillFormTextAction className={textActionClassName} onPress={onBack}>
+        Back to sign in
+      </PillFormTextAction>
+    </Form>
+  )
+}
+
+const resetForm = z.object({ code: emailedCode, password: chosenPassword })
+
+export function ResetForm({
+  onReset,
+  onBack,
+}: {
+  onReset: (code: string, password: string) => Promise<void>
+  onBack: () => void
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(resetForm),
+    defaultValues: { code: "", password: "" },
+  })
+
+  return (
+    <Form
+      aria-label="Choose a password with the code"
+      method="post"
+      validationBehavior="aria"
+      className="grid gap-3"
+      onSubmit={handleSubmit(({ code, password }) => onReset(code, password))}
+    >
+      <Heading level={1} className="text-3xl font-bold">
+        Check your email
+      </Heading>
+      <Text elementType="p">
+        If an account uses that address, a code is on its way. Your
+        authenticator stays as it is.
+      </Text>
+      <SigninField
+        {...register("code")}
+        autoFocus
+        label="Emailed code"
+        autoComplete="one-time-code"
+        autoCapitalize="none"
+        spellCheck={false}
+        maxLength={6}
+        placeholder="Enter code"
+        readOnly={isSubmitting}
+        error={errors.code}
+      />
+      <SigninField
+        {...register("password")}
+        label="New password"
+        secret
+        autoComplete="new-password"
+        autoCapitalize="none"
+        spellCheck={false}
+        placeholder="Enter new password"
+        readOnly={isSubmitting}
+        error={errors.password}
+      />
+      <PillFormSubmit className={signinFieldWidth} isPending={isSubmitting}>
+        Reset password
+      </PillFormSubmit>
+      <PillFormTextAction className={textActionClassName} onPress={onBack}>
+        Back to sign in
+      </PillFormTextAction>
     </Form>
   )
 }

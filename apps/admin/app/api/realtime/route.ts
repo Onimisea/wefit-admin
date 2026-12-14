@@ -1,42 +1,50 @@
-import { BackendError, requestBackend } from "@workspace/api/server"
+import {
+  BackendError,
+  backendOrigin,
+  requestBackend,
+} from "@workspace/api/server"
 import { cookies } from "next/headers"
+import { z } from "zod"
 
-import { realtimeSubscription } from "@/lib/realtime-contract"
 import {
   adminSessionCookie,
-  dashboardHeaders,
+  bearer,
+  sessionToken,
 } from "@/lib/server/admin-session"
 import { json } from "@/lib/server/signin-http"
-import { flowHandle } from "@/lib/signin-contract"
 
-const knownErrors = new Set(["session_expired", "forbidden", "rate_limited"])
+const issued = z.object({ ticket: z.string() })
+const statusCodes: Record<number, string> = {
+  401: "session_expired",
+  403: "forbidden",
+  429: "rate_limited",
+}
 
+/** A ticket for one WebSocket. The browser never holds the session itself. */
 export async function POST(request: Request) {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return json({ error: "forbidden" }, 403)
 
-  const handle = flowHandle.safeParse(
+  const token = sessionToken.safeParse(
     (await cookies()).get(adminSessionCookie)?.value
   )
-  if (!handle.success) return json({ error: "session_expired" }, 401)
-  const headers = dashboardHeaders()
-  if (!headers) return json({ error: "unavailable" }, 503)
+  if (!token.success) return json({ error: "session_expired" }, 401)
 
   try {
     const { data } = await requestBackend("/v1/realtime/subscription", {
       method: "POST",
-      headers: { ...headers, Authorization: `WebSession ${handle.data}` },
+      headers: bearer(token.data),
       signal: request.signal,
-      decode: (value) => realtimeSubscription.parse(value),
+      decode: (value) => issued.parse(value),
     })
-    return json(data, 200)
+    // The request above has proved the address is set.
+    const url = backendOrigin()!.replace(/^http/, "ws") + "/v1/realtime"
+    return json({ ticket: data.ticket, url }, 200)
   } catch (error) {
-    if (
-      error instanceof BackendError &&
-      error.code &&
-      knownErrors.has(error.code)
-    )
-      return json({ error: error.code }, error.status, error.retryAfter)
+    const code =
+      error instanceof BackendError ? statusCodes[error.status] : undefined
+    if (error instanceof BackendError && code)
+      return json({ error: code }, error.status, error.retryAfter)
     return json({ error: "unavailable" }, 503)
   }
 }

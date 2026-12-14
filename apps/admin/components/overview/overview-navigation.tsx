@@ -7,17 +7,13 @@ import { cn } from "@workspace/ui/lib/utils"
 import { ClipboardList, House, ShieldUser, Users } from "lucide-react"
 import Link from "next/link"
 
-import { Text } from "./overview-aria"
 import { OverviewSidebarLabel } from "./overview-sidebar-label"
 
-const enabledDestinations = [
+export const overviewDestinations = [
   { href: "/", label: "Overview", icon: House },
   { href: "/waitlists", label: "Waitlist", icon: ClipboardList },
-] as const
-
-const disabledDestinations = [
-  { label: "Users", icon: Users },
-  { label: "Admins", icon: ShieldUser },
+  { href: "/users", label: "Users", icon: Users },
+  { href: "/admins", label: "Admins", icon: ShieldUser },
 ] as const
 
 const navLinkClassName =
@@ -26,12 +22,12 @@ const navLinkClassName =
 export function OverviewNavigation({
   activeHref,
 }: {
-  activeHref?: (typeof enabledDestinations)[number]["href"]
+  activeHref?: (typeof overviewDestinations)[number]["href"]
 }) {
   return (
     <NavigationMenu aria-label="Admin navigation" orientation="vertical">
       <NavigationMenuList className="flex-col items-stretch gap-1">
-        {enabledDestinations.map(({ href, label, icon: Icon }) => {
+        {overviewDestinations.map(({ href, label, icon: Icon }) => {
           const active = href === activeHref
           return (
             <NavigationMenuItem key={href}>
@@ -52,19 +48,6 @@ export function OverviewNavigation({
             </NavigationMenuItem>
           )
         })}
-        {disabledDestinations.map(({ label, icon: Icon }) => (
-          <NavigationMenuItem key={label}>
-            <Text
-              role="link"
-              aria-disabled="true"
-              aria-label={label}
-              className={cn(navLinkClassName, "cursor-default opacity-50")}
-            >
-              <Icon aria-hidden="true" />
-              <OverviewSidebarLabel>{label}</OverviewSidebarLabel>
-            </Text>
-          </NavigationMenuItem>
-        ))}
       </NavigationMenuList>
     </NavigationMenu>
   )

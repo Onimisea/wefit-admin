@@ -13,11 +13,27 @@ import {
 
 import { listenForChanges } from "@/lib/realtime-client"
 
-type Listeners = { add(listener: () => void): () => void; refresh: () => void }
+type Listener = (names?: string[]) => void
+type Listeners = { add(listener: Listener): () => void; refresh: () => void }
 
 const RealtimeContext = createContext<Listeners | null>(null)
 
-type Connect = (onChange: () => void) => Promise<() => void>
+type Connect = (onChange: Listener) => Promise<() => void>
+
+// What each screen shows. A change outside these does not read its page again, and a screen
+// that is not listed is always read again.
+const shown: Record<string, readonly string[]> = {
+  "/": ["overview"],
+  "/waitlists": ["waitlist"],
+  "/users": ["users"],
+  "/admins": ["admins", "users"],
+  // Its own email, status and role. A role change names "users" too.
+  "/profile": ["users"],
+}
+
+/** Whether a change is one of these. A change without names could be anything. */
+const concerns = (names: string[] | undefined, topics?: readonly string[]) =>
+  !names || !topics || names.some((name) => topics.includes(name))
 
 const connectToRealtime: Connect = (onChange) =>
   Promise.resolve(listenForChanges(onChange))
@@ -44,7 +60,7 @@ export function ConnectedRealtimeProvider({
   children: ReactNode
 }) {
   const { refresh } = useRouter()
-  const [listeners] = useState(() => new Set<() => void>())
+  const [listeners] = useState(() => new Set<Listener>())
   const registry = useMemo<Listeners>(
     () => ({
       add(listener) {
@@ -58,9 +74,11 @@ export function ConnectedRealtimeProvider({
 
   useEffect(() => {
     if (!enabled) return
-    function changed() {
-      registry.refresh()
-      listeners.forEach((listener) => listener())
+    function changed(names?: string[]) {
+      // A reload counts as using the session, so a hidden page does not keep it alive.
+      if (document.visibilityState === "hidden") return
+      if (concerns(names, shown[window.location.pathname])) registry.refresh()
+      listeners.forEach((listener) => listener(names))
     }
     let stop: (() => void) | undefined
     let cancelled = false
@@ -68,29 +86,39 @@ export function ConnectedRealtimeProvider({
       if (cancelled) stopListening()
       else stop = stopListening
     })
-    // A hidden tab's connection can be throttled, so catch up when it comes back.
-    function visible() {
-      if (document.visibilityState === "visible") changed()
-    }
-    document.addEventListener("visibilitychange", visible)
+    // A hidden page skips reloads, so catch up when it comes back.
+    const returned = () => changed()
+    document.addEventListener("visibilitychange", returned)
     return () => {
       cancelled = true
       stop?.()
-      document.removeEventListener("visibilitychange", visible)
+      document.removeEventListener("visibilitychange", returned)
     }
   }, [connect, enabled, listeners, registry])
 
   return <RealtimeContext value={registry}>{children}</RealtimeContext>
 }
 
-/** Runs `onChange` whenever the API reports a change. Does nothing outside a provider. */
-export function useRealtimeChange(onChange: () => void) {
+/**
+ * Runs `onChange` when the API reports a change to one of the `topics`, or one it cannot name.
+ * Without `topics`, on every change. Does nothing outside a provider.
+ */
+export function useRealtimeChange(
+  onChange: () => void,
+  topics?: readonly string[]
+) {
   const registry = useContext(RealtimeContext)
-  const latest = useRef(onChange)
+  const latest = useRef({ onChange, topics })
   useEffect(() => {
-    latest.current = onChange
+    latest.current = { onChange, topics }
   })
-  useEffect(() => registry?.add(() => latest.current()), [registry])
+  useEffect(
+    () =>
+      registry?.add((names) => {
+        if (concerns(names, latest.current.topics)) latest.current.onChange()
+      }),
+    [registry]
+  )
 }
 
 export function useDashboardRefresh() {

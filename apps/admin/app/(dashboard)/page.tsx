@@ -6,6 +6,7 @@ import { panelClassName } from "@/components/overview/overview-classes"
 import { OverviewMetrics } from "@/components/overview/overview-metrics"
 import { OverviewRecent } from "@/components/overview/overview-recent"
 import { OverviewShell } from "@/components/overview/overview-shell"
+import { RecordView } from "@/components/overview/record-view"
 import { OverviewTrend } from "@/components/overview/overview-trend"
 import { readPeriod } from "@/lib/overview-contract"
 import { getAdminViewer, requireAdminHandle } from "@/lib/server/admin-viewer"
@@ -32,7 +33,8 @@ export default async function Page({
     getOverview(handle, periods.waitlist_period, periods.members_period),
     getAdminViewer(handle),
   ])
-  const { waitlist, members } = data ?? {}
+  const waitlist = data?.waitlist
+  const members = data?.users
   const unavailable = data === null
 
   return (
@@ -43,104 +45,82 @@ export default async function Page({
       data={data}
       viewer={viewer}
     >
-      {data && !waitlist && !members ? (
-        <Card className={panelClassName}>
-          <Text
-            elementType="p"
-            role="status"
-            className="text-wefit-text-secondary"
-          >
-            No overview data is available for your role.
-          </Text>
-        </Card>
-      ) : (
-        <>
-          <Card
-            className={cn(
-              sectionRow,
-              "lg:flex-row lg:*:flex-1 xl:gap-[1.65rem] lg:[&>:nth-child(2)]:grow-[1.56]"
-            )}
-          >
-            {(waitlist || unavailable) && (
-              <OverviewMetrics
-                group="waitlist"
-                metrics={[
-                  {
-                    label: "Daily waitlist joins",
-                    metric: waitlist?.daily_joins ?? null,
-                  },
-                  { label: "Total waitlist", metric: waitlist?.total ?? null },
-                ]}
-              />
-            )}
-            {(members || unavailable) && (
-              <OverviewMetrics
-                group="members"
-                metrics={[
-                  {
-                    label: "Daily signups",
-                    metric: members?.daily_signups ?? null,
-                  },
-                  {
-                    label: "Total signups",
-                    metric: members?.total_signups ?? null,
-                  },
-                  {
-                    label: "Daily subscriptions",
-                    metric: members
-                      ? (members.daily_subscriptions ?? zeroMetric)
-                      : null,
-                  },
-                  {
-                    label: "Subscribed members",
-                    metric: members
-                      ? (members.subscribed_members ?? zeroMetric)
-                      : null,
-                  },
-                ]}
-              />
-            )}
-          </Card>
-          <Card
-            className={cn(
-              sectionRow,
-              pairedPanels,
-              "xl:[&>:nth-child(2)]:grow-[1.026]"
-            )}
-          >
-            {(waitlist || unavailable) && (
-              <OverviewTrend
-                group="waitlist_period"
-                trend={waitlist?.trend}
-                periods={periods}
-              />
-            )}
-            {(members || unavailable) && (
-              <OverviewTrend
-                group="members_period"
-                trend={members?.trend}
-                periods={periods}
-              />
-            )}
-          </Card>
-          {(waitlist?.recent || members?.recent || unavailable) && (
-            <Card
-              className={cn(
-                sectionRow,
-                pairedPanels,
-                "xl:[&>:nth-child(2)]:grow-[1.058]"
-              )}
-            >
-              {(waitlist?.recent || unavailable) && (
-                <OverviewRecent group="waitlist" rows={waitlist?.recent} />
-              )}
-              {(members?.recent || unavailable) && (
-                <OverviewRecent group="members" rows={members?.recent} />
-              )}
-            </Card>
-          )}
-        </>
-      )}
+      <Card
+        className={cn(
+          sectionRow,
+          "lg:flex-row lg:*:flex-1 xl:gap-[1.65rem] lg:[&>:nth-child(2)]:grow-[1.56]"
+        )}
+      >
+        {(waitlist || unavailable) && (
+          <OverviewMetrics
+            group="waitlist"
+            metrics={[
+              {
+                label: "Daily waitlist joins",
+                metric: waitlist?.daily_joins ?? null,
+              },
+              { label: "Total waitlist", metric: waitlist?.total ?? null },
+            ]}
+          />
+        )}
+        {(members || unavailable) && (
+          <OverviewMetrics
+            group="members"
+            metrics={[
+              {
+                label: "Daily signups",
+                metric: members?.daily_signups ?? null,
+              },
+              {
+                label: "Total signups",
+                metric: members?.total_signups ?? null,
+              },
+              {
+                label: "Daily subscriptions",
+                // Nobody is a member until subscriptions are built.
+                metric: members ? zeroMetric : null,
+              },
+              {
+                label: "Subscribed members",
+                metric: members ? zeroMetric : null,
+              },
+            ]}
+          />
+        )}
+      </Card>
+      <Card
+        className={cn(
+          sectionRow,
+          pairedPanels,
+          "xl:[&>:nth-child(2)]:grow-[1.026]"
+        )}
+      >
+        {(waitlist || unavailable) && (
+          <OverviewTrend
+            group="waitlist_period"
+            trend={waitlist?.trend}
+            periods={periods}
+          />
+        )}
+        {(members || unavailable) && (
+          <OverviewTrend
+            group="members_period"
+            trend={members?.trend}
+            periods={periods}
+          />
+        )}
+      </Card>
+      <Card
+        className={cn(
+          sectionRow,
+          pairedPanels,
+          "xl:[&>:nth-child(2)]:grow-[1.058]"
+        )}
+      >
+        <OverviewRecent group="waitlist" rows={waitlist?.recent} />
+        <OverviewRecent group="members" rows={members?.recent} />
+      </Card>
+      <RecordView page="overview" />
     </OverviewShell>
   )
 }

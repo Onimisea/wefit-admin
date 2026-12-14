@@ -52,25 +52,29 @@ export async function readSigninRequest(
 }
 
 // API sign-in refusals the form can explain. Any other code is not passed on.
-const signinRefusals: Record<string, number> = {
-  account_not_found: 404,
-  account_suspended: 403,
-  account_unavailable: 403,
-  setup_incomplete: 409,
-  recovery_in_progress: 409,
-  incorrect_password: 401,
-  incorrect_code: 401,
-  passkey_not_verified: 401,
-  sign_in_expired: 401,
-}
+const signinRefusals = new Set([
+  "account_not_found",
+  "account_locked",
+  "account_unavailable",
+  "invitation_expired",
+  "recovery_in_progress",
+  "step_expired",
+  "incorrect_password",
+  "incorrect_authenticator_code",
+  "incorrect_code",
+  "weak_password",
+  "leaked_password",
+  "password_unchanged",
+  "password_check_unavailable",
+  "already_set_up",
+  "setup_required",
+])
 
 export function signinBackendError(error: unknown) {
   if (error instanceof BackendError) {
-    const refusal = error.code ? signinRefusals[error.code] : undefined
-    if (refusal) return json({ error: error.code }, refusal)
+    if (error.code && signinRefusals.has(error.code))
+      return json({ error: error.code }, error.status, error.retryAfter)
     switch (error.status) {
-      case 401:
-        return json({ error: "rejected" }, 401)
       case 422:
         return json({ error: "invalid_request" }, 422)
       case 429:

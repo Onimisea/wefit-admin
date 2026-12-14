@@ -1,9 +1,11 @@
 import { Card } from "@workspace/ui/components/card"
+import Image from "next/image"
 
-import { ReauthenticationSetup } from "@/components/auth/reauthentication-setup"
-import { Heading, Text } from "@/components/overview/overview-aria"
+import { Text } from "@/components/overview/overview-aria"
 import { panelClassName } from "@/components/overview/overview-classes"
 import { OverviewShell } from "@/components/overview/overview-shell"
+import { AccountSecurity } from "@/components/profile/account-security"
+import { ProfileCard } from "@/components/profile/profile-card"
 import { getAdminViewer, requireAdminHandle } from "@/lib/server/admin-viewer"
 import { getOverview } from "@/lib/server/overview"
 
@@ -15,40 +17,33 @@ export default async function ProfilePage() {
   ])
 
   return (
-    <OverviewShell data={overview} viewer={viewer} title="Profile">
-      <Card className={panelClassName}>
-        {viewer ? (
-          <>
-            <Heading level={2} className="text-lg font-bold">
-              Account details
-            </Heading>
-            <Text elementType="p" className="[overflow-wrap:anywhere]">
-              {viewer.email}
-            </Text>
-            <Text elementType="p" className="text-wefit-text-secondary">
-              {viewer.role}
-            </Text>
-            <Text elementType="p" className="text-wefit-text-secondary">
-              User ID
-            </Text>
-            <Text
-              elementType="p"
-              className="text-sm [overflow-wrap:anywhere]"
-              data-testid="user-id"
-            >
-              {viewer.user_id}
-            </Text>
-            <Text elementType="p" className="text-sm text-wefit-text-secondary">
-              Send this ID to a super admin if you need to be promoted.
-            </Text>
-          </>
-        ) : (
+    <OverviewShell
+      data={overview}
+      viewer={viewer}
+      title="Profile"
+      subtitle="Your account, security and access."
+    >
+      {viewer ? (
+        <>
+          <ProfileCard viewer={viewer} />
+          <AccountSecurity />
+          {/* The design's own arc, cut from its mockup. */}
+          <Image
+            src="/profile/corner-glow.webp"
+            alt=""
+            width={519}
+            height={153}
+            unoptimized
+            className="pointer-events-none absolute right-0 bottom-0 -z-10 h-auto w-[min(70%,34rem)]"
+          />
+        </>
+      ) : (
+        <Card className={panelClassName}>
           <Text role="status" className="text-wefit-text-secondary">
             Profile details are currently unavailable.
           </Text>
-        )}
-      </Card>
-      {viewer && <ReauthenticationSetup email={viewer.email} />}
+        </Card>
+      )}
     </OverviewShell>
   )
 }

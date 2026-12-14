@@ -19,7 +19,7 @@ export function WaitlistMetrics({
   asOf,
   joinedTotal,
 }: {
-  metrics: Overview["waitlist"]
+  metrics: Overview["waitlist"] | undefined
   snapshot: WaitlistPage | null
   asOf: number
   joinedTotal: number | undefined
