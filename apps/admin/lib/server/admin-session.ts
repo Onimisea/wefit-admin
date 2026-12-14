@@ -1,38 +1,49 @@
 import { BackendError, requestBackend } from "@workspace/api/server"
-import { NextResponse } from "next/server"
 import { z } from "zod"
 
-import { flowHandle } from "../signin-contract"
 import type { AdminAccess } from "./auth-guard"
-import { json } from "./signin-http"
 
 export const adminSessionCookie = "__Host-wefit_admin"
+// A staff session lasts 12 hours at most. The API ends it sooner when unused.
+const sessionSeconds = 12 * 60 * 60
 
-export function dashboardHeaders() {
-  const key = process.env.WEFIT_DASHBOARD_KEY
-  if (key) return { "X-WeFit-Dashboard-Key": key }
+export const sessionToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+
+export function bearer(token: string) {
+  return { Authorization: "Bearer " + token }
 }
 
-export const webSession = z.object({
-  web_session: flowHandle,
-  expires_at: z.int().positive(),
-  idle_expires_at: z.int().positive(),
+/** For a read. `own` marks one the portal makes for itself: the API records no view of it. */
+export function reading(token: string, own?: boolean) {
+  return { ...bearer(token), ...(own && { "X-Background-Read": "1" }) }
+}
+
+const me = z.object({
+  id: z.uuid(),
+  email: z.string().min(1),
+  status: z.string(),
+  created_at: z.iso.datetime({ offset: true }),
+  roles: z.array(z.string()),
+  permissions: z.array(z.string()),
 })
 
-const staffContext = z.object({ staff: z.boolean() })
+export async function getMe(token: string) {
+  const { data } = await requestBackend("/v1/me", {
+    headers: bearer(token),
+    decode: (value) => me.parse(value),
+  })
+  return data
+}
 
-export async function verifyAdminSession(handle: string): Promise<AdminAccess> {
-  const headers = dashboardHeaders()
-  if (!headers) return "session_unavailable"
-  if (!flowHandle.safeParse(handle).success) return "session_expired"
+export function isStaff(roles: string[]) {
+  return roles.includes("super_admin") || roles.includes("staff_admin")
+}
+
+export async function verifyAdminSession(token: string): Promise<AdminAccess> {
+  if (!sessionToken.safeParse(token).success) return "session_expired"
 
   try {
-    // Core must expose this web-session check and resolve staff access on each request.
-    const { data } = await requestBackend("/v1/auth/web-session", {
-      headers: { ...headers, Authorization: "WebSession " + handle },
-      decode: (value) => staffContext.parse(value),
-    })
-    return data.staff ? "staff" : "forbidden"
+    return isStaff((await getMe(token)).roles) ? "staff" : "forbidden"
   } catch (error) {
     if (error instanceof BackendError) {
       if (error.status === 401) return "session_expired"
@@ -42,26 +53,35 @@ export async function verifyAdminSession(handle: string): Promise<AdminAccess> {
   }
 }
 
-export async function completeAdminSession(data: z.infer<typeof webSession>) {
-  const maxAge = data.expires_at - Math.floor(Date.now() / 1000)
-  if (maxAge <= 0) return json({ error: "rejected" }, 401)
-
-  const access = await verifyAdminSession(data.web_session)
-  if (access === "forbidden") return json({ error: "no_staff_access" }, 403)
-  if (access === "session_expired") return json({ error: "rejected" }, 401)
-  if (access === "session_unavailable")
-    return json({ error: "unavailable" }, 503)
-
-  const response = NextResponse.json(
-    { result: "authenticated" },
-    { headers: { "Cache-Control": "no-store" } }
-  )
-  response.cookies.set(adminSessionCookie, data.web_session, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "strict",
-    path: "/",
-    maxAge,
+export function endSession(token: string, signal?: AbortSignal) {
+  return requestBackend("/v1/auth/signout", {
+    method: "POST",
+    headers: bearer(token),
+    signal,
+    decode: () => undefined,
   })
-  return response
+}
+
+/** Sets the session cookie for a staff member. Anyone else's session is ended at once. */
+export async function completeAdminSession(
+  token: string,
+  extra: { backup_codes?: string[] } = {}
+) {
+  const headers = new Headers({ "Cache-Control": "no-store" })
+  const access = await verifyAdminSession(token)
+  if (access === "session_unavailable")
+    return Response.json({ error: "unavailable" }, { status: 503, headers })
+  if (access !== "staff") {
+    await endSession(token).catch(() => {})
+    // Backup codes are shown only once, so they are still handed over.
+    return extra.backup_codes
+      ? Response.json({ result: "no_staff_access", ...extra }, { headers })
+      : Response.json({ error: "no_staff_access" }, { status: 403, headers })
+  }
+
+  headers.set(
+    "Set-Cookie",
+    `${adminSessionCookie}=${token}; Path=/; Max-Age=${sessionSeconds}; HttpOnly; Secure; SameSite=Strict`
+  )
+  return Response.json({ result: "authenticated", ...extra }, { headers })
 }

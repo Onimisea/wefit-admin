@@ -1,6 +1,6 @@
 "use client"
 
-import { Button } from "@workspace/ui/components/button"
+import { Button, LinkButton } from "@workspace/ui/components/button"
 import { buttonColorTransition } from "@workspace/ui/lib/button-variants"
 import {
   pillActionClassName,
@@ -51,6 +51,33 @@ export function PillFormSubmit(
   props: Omit<ComponentProps<typeof PillPrimaryAction>, "onPress" | "type">
 ) {
   return <PillPrimaryAction {...props} type="submit" />
+}
+
+export function PillPrimaryLink({
+  className,
+  ...props
+}: Pick<ComponentProps<typeof LinkButton>, "href" | "children" | "className">) {
+  return (
+    <LinkButton {...props} className={cn(pillSubmitClassName, className)} />
+  )
+}
+
+export function PillOutlineLink({
+  className,
+  ...props
+}: Pick<ComponentProps<typeof LinkButton>, "href" | "children" | "className">) {
+  return (
+    <LinkButton
+      {...props}
+      variant="outline"
+      className={cn(
+        pillActionClassName,
+        buttonColorTransition,
+        "focus-visible:wefit-focus! border-wefit-border-control bg-transparent",
+        className
+      )}
+    />
+  )
 }
 
 export function PillFormTextAction({

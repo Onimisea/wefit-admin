@@ -26,95 +26,14 @@ For any future static export, host browser-facing write routes in the platform g
 
 ### Admin signin
 
-The Admin Worker uses the server-only `WEFIT_DASHBOARD_KEY` secret for web
-signin. Core must accept `client: "web"` on the signin start and completion
-routes, return an opaque web session at completion, and expose
-`GET /v1/auth/web-session` with `Authorization: WebSession <handle>` and the
-dashboard key. This check returns `{"staff": true}` for a current staff session,
-`{"staff": false}` or `403` for restricted access, and `401` for an invalid
-session. Admin checks staff access before setting its session cookie and on
-every protected request.
+Staff sign in with their email, password and authenticator code. A new super admin sets up the authenticator at the first sign-in and is shown backup codes once. An invited person first replaces the temporary password from their invitation email.
 
-For Admin Worker preview, set `WEFIT_DASHBOARD_KEY` in
-`apps/admin/.dev.vars.preview` and set `WEFIT_PREVIEW_BACKEND_BASE_URL` at build
-time. Configure the dashboard key in the Worker’s runtime secrets for staging
-and production.
+The Admin Worker keeps the API session token in an HttpOnly, Secure, SameSite=Strict cookie and sends it to the API as a bearer token; the browser's scripts never see it. It checks `GET /v1/me` on every protected request. Live updates use a single-use ticket from `POST /v1/realtime/subscription`, and the browser opens the WebSocket on the `BACKEND_BASE_URL` host, so that host must be reachable from the browser.
 
-#### Staff invitation onboarding
-
-Invitation links open `/signin#token=…`. The browser keeps the token in memory
-and calls the same-origin `POST /api/signin/invitation` route. The Admin Worker
-applies a request limit before forwarding to Core. An existing invitee proves
-their signin method with the invited email locked. A new invitee chooses a
-method before Core provisions their account.
-
-The Admin integration uses the following Core contract, which still needs
-implementation and staging verification.
-
-| Core endpoint | Invitation-specific fields |
-| --- | --- |
-| `POST /v1/staff/invites/onboarding` | Receives `{token}`. Returns `{account: "new" \| "existing", email, role, continuation}`. |
-| `POST /v1/auth/mfa/enrollments` | Receives `{source: "invite", continuation, method}`. Returns the existing passkey creation or TOTP provisioning response. |
-| `POST /v1/auth/mfa/enrollments/complete` | Receives the normal enrollment answer and `invitation_continuation`. Returns `{step: "sign_in"}`. |
-| `POST /v1/auth/signin` and `/v1/auth/signin/complete` | Receive the normal signin data, `client: "web"`, and `invitation_continuation`. Completion returns a web session with its `csrf_token`. |
-| `POST /v1/staff/invites/accept` | Receives `{token}` with the dashboard key, `Authorization: WebSession <handle>`, and `X-CSRF-Token`. A successful grant returns a JSON object. |
-
-Core must bind the continuation to the live invitation and the invited
-account at each step. Admin checks fresh staff access after acceptance and
-sets the browser session cookie only after that check passes.
-
-### Waitlist signup
-
-| Browser POST | FastAPI POST | Result |
-| --- | --- | --- |
-| `/api/waitlist/email` | `/v1/waitlist/verify/email` | `202` with a challenge ID. Resend uses that same ID. |
-| `/api/waitlist/email/verify` | `/v1/waitlist/verify/email/verify` | `200` with a short-lived email proof. |
-| `/api/waitlist` | `/v1/waitlist` | `201` with the committed entry and the WhatsApp handoff, or `409` for a duplicate. |
-
-Home validates same-origin JSON requests and sends only operation-specific data through its server API client. These public operations use the email challenge and proof. FastAPI owns code verification, deduplication, entry creation, and authorization for its separate staff operations. Notification delivers the verification and confirmation messages. The browser keeps the challenge and proof in memory. The receipt exposes the WhatsApp link only after signup succeeds.
-
-For normal local development, start the API with `make dev-up` from `api/`. Set `BACKEND_BASE_URL=http://127.0.0.1:8010` in `apps/home/.env.local` and run Home with `npm run dev --workspace home`. After clicking **Join Waitlist**, read the six-digit code from the local inbox for the email you entered.
+To run it against the local API, set `BACKEND_BASE_URL=http://127.0.0.1:8010` in `apps/admin/.env.local`, start the API (`make up` and `make migrate` in `api/`) and create a super admin:
 
 ```sh
-curl -fsS -G http://127.0.0.1:8010/__test/waitlist-inbox \
-  --data-urlencode 'email=person@example.com'
-```
-
-The local API uses its Docker-managed DynamoDB Local table and keeps delivery messages in a test inbox until the API restarts. The inbox is available only in the loopback developer runtime.
-
-Refresh the public contract from the published staging OpenAPI. Run from the `wefit-admin` root.
-
-```sh
-curl --fail --silent --show-error https://staging-api.wefitwow.com/openapi.json -o /tmp/wefit-openapi.json
-npm run snapshot:waitlist -w @workspace/api -- /tmp/wefit-openapi.json
-npm run generate:waitlist -w @workspace/api
-```
-
-For a browser integration test from the workspace containing both repositories, start the real FastAPI router and domain services with loopback-only in-memory storage and an isolated test inbox.
-
-```sh
-cd api
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=".:tests:../wefit-admin/apps/home/tests" \
-  uv run --locked uvicorn waitlist_fastapi:app --host 127.0.0.1 --port 8769 --no-access-log
-```
-
-In a separate terminal from `wefit-admin/apps/home`, start Home using either Next.js or the Worker preview.
-
-```sh
-BACKEND_BASE_URL=http://127.0.0.1:8769 npm run dev
-```
-
-```sh
-WEFIT_PREVIEW_BACKEND_BASE_URL=http://127.0.0.1:8769 npx vite build --mode preview
-WEFIT_PREVIEW_BACKEND_BASE_URL=http://127.0.0.1:8769 npx vite preview --mode preview
-```
-
-Run the browser suite against the chosen loopback Home URL. Use the URL printed by Vite for the Worker preview. The suite covers verification, a lost signup response and same-record retry, duplicate signup, and the WhatsApp handoff.
-
-```sh
-PLAYWRIGHT_BASE_URL=http://localhost:3000 \
-WEFIT_TEST_WAITLIST_MAILBOX=http://127.0.0.1:8769/__test/waitlist-inbox \
-  npx playwright test waitlist.spec.ts waitlist-backend.spec.ts
+docker compose run --rm --build manage superadmin create --email you@example.com --operator "Your name"
 ```
 
 ## Cloudflare deployment
@@ -162,37 +81,4 @@ Apps with their own styles can import `@workspace/ui/fonts.css` and use `"Andika
 
 ### Overview API
 
-The Overview Server Component reads `GET /v1/overview` directly from Core
-using the Admin web session. Both `waitlist_period` and `members_period` are
-independent query parameters and default to `daily`. Core still needs to
-implement this endpoint.
-
-The toolbar and Profile read the signed-in staff member’s email and role from
-`GET /v1/auth/web-session?include_viewer=true`. The toolbar can render when
-Overview metrics are unavailable.
-
-| Response field | Contents |
-| --- | --- |
-| `generated_at`, `timezone` | Snapshot time in UTC and reporting timezone `Africa/Lagos`. |
-| `viewer` | Staff display `name` and `role`. |
-| `notifications` | Optional `unread_count` and up to five `recent` entries with `id`, `title`, `created_at`, and `read`. |
-| `waitlist` | `daily_joins`, `total`, and the selected-period `trend`. Optional `recent` contains up to five entries with `id`, `full_name`, and the E.164 `whatsapp_number`. Core also returns `whatsapp_masked` for older clients. |
-| `members` | `daily_signups`, `total_signups`, `daily_subscriptions`, `subscribed_members`, and the selected-period `trend`. Optional `recent` contains up to five entries with `id`, `email`, and `joined_at`. |
-
-Each metric contains `value` and `change_pct`. Use a null percentage when the
-comparison baseline is zero or unavailable. Compare daily counts with the
-equivalent elapsed period of the previous WAT day, and totals with the last
-completed day’s snapshot. Count distinct members when reporting currently
-subscribed members. Return null subscription metrics while the billing
-source is unavailable. Trend points are ordered by bucket start and contain
-`start` as a WAT calendar date and `count`. Include zero-count buckets. The
-proposed default windows are seven calendar days, eight Monday-start weeks,
-twelve months, and five calendar years respectively, including the current
-bucket in each window.
-
-Core returns only sections the caller can read. Omit personal rows unless
-the caller has `waitlist.read` or `members.read` respectively. An empty
-`recent` list means the caller can read it and there are currently no rows.
-Recent waitlist entries also require a recent sign-in and an audited read.
-Keep the response private and uncached, and order both signup lists newest
-first.
+The Overview reads `GET /v1/overview?waitlist_period=…&users_period=…` with the staff session. The reply's shape is in `apps/admin/lib/overview-contract.ts` and described in the backend's sign-in plan. The page keeps `members_period` in its own address for the users chart. The toolbar's name and the profile page come from `GET /v1/me`.

@@ -22,10 +22,11 @@ export const emailChallenge = z.object({
 }) satisfies z.ZodType<components["schemas"]["EmailChallenge"]>
 
 export const codeForm = z.object({
+  // Case matters, so it is sent as typed.
   code: z
     .string()
     .trim()
-    .regex(/^\d{6}$/, "Enter the six-digit code."),
+    .regex(/^[A-Za-z0-9]{6}$/, "Enter the 6-character code."),
 })
 export const verifyRequest = z.strictObject({
   challenge_id: token,
@@ -48,8 +49,9 @@ export const detailsForm = z.object({
     .string()
     .trim()
     .normalize()
+    // Tone marks, as in "Adéọ̀ṣun", follow a letter and are not counted.
     .regex(
-      /^\p{L}{3,64} \p{L}{3,64}$/u,
+      /^(?:\p{L}\p{M}*){3,64} (?:\p{L}\p{M}*){3,64}$/u,
       "Enter two names, each with 3 to 64 letters."
     ),
   wellness_goal: z

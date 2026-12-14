@@ -100,7 +100,7 @@ export function WaitlistVerificationForm({
           notifyWaitlistError(
             error,
             "The code is incorrect or expired. Check it or request a new one.",
-            "Enter the six-digit code."
+            "Enter the 6-character code."
           )
           setFocus("code")
         }
@@ -114,13 +114,15 @@ export function WaitlistVerificationForm({
           id={`${codeId}-help`}
           className="tablet-lg:text-left text-center break-all text-wefit-text-secondary"
         >
-          Enter the six-digit code sent to {email}.
+          Enter the 6-character code sent to {email}.
         </FieldDescription>
         <FieldContent className={waitlistFieldClassName}>
           <Input
             {...register("code")}
             id={codeId}
-            inputMode="numeric"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             autoComplete="one-time-code"
             placeholder="Enter code"
             maxLength={6}

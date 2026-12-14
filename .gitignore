@@ -11,6 +11,10 @@ node_modules
 !.yarn/versions
 
 # testing
+# Tests and their reports stay on the developer's machine.
+tests/
+test-results/
+playwright-report/
 coverage
 
 # next.js

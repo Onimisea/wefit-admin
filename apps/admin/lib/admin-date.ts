@@ -33,3 +33,22 @@ export function formatAdminDate(timestamp: number) {
 export function formatAdminTime(timestamp: number) {
   return time.format(timestamp).replace(/\s+/g, " ").toLowerCase()
 }
+
+const day = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: adminTimeZone,
+})
+
+/** A date alone, such as "13 Nov, 2026". */
+export function formatAdminDay(timestamp: number) {
+  const {
+    day: date,
+    month,
+    year,
+  } = Object.fromEntries(
+    day.formatToParts(timestamp).map(({ type, value }) => [type, value])
+  )
+  return `${date} ${month}, ${year}`
+}

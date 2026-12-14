@@ -3,14 +3,12 @@
 import { Field, FieldContent, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import {
-  PillFormSubmit,
   pillFieldClassName,
   pillFieldLabelClassName,
   pillInputClassName,
 } from "@workspace/ui/components/pill-form-controls"
 import { cn } from "@workspace/ui/lib/utils"
-import { useState } from "react"
-import { Form, TextField } from "react-aria-components"
+import { TextField } from "react-aria-components"
 
 import { signinCode } from "@/lib/signin-contract"
 
@@ -47,32 +45,5 @@ export function AuthenticatorCodeField({
         </FieldContent>
       </Field>
     </TextField>
-  )
-}
-
-export function AuthenticatorCodeForm({
-  pending,
-  onVerify,
-}: {
-  pending: boolean
-  onVerify: (code: string) => void
-}) {
-  const [code, setCode] = useState("")
-
-  return (
-    <Form
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!pending && signinCode.safeParse(code).success) onVerify(code)
-      }}
-    >
-      <AuthenticatorCodeField
-        value={code}
-        onChange={setCode}
-        disabled={pending}
-      />
-      <PillFormSubmit isPending={pending}>Verify code</PillFormSubmit>
-    </Form>
   )
 }

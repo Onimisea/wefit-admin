@@ -9,6 +9,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!signin(?:/?$|/(?:glows|portrait|wefit-logo)\\.webp$)|api/signin(?:/(?:complete|invitation))?$|api/signout$|_next(?:/|$)|wefit-icon\\.png$).*)",
+    "/((?!signin(?:/?$|/(?:glows|portrait|wefit-logo)\\.webp$)|not-found/(?:luminous-(?:background|map)\\.webp|wefit-logo\\.png)$|error/rhythm-(?:background|pulse|orbit)\\.webp$|api/signin(?:/complete)?$|api/signout$|_next(?:/|$)|wefit-icon\\.png$).*)",
   ],
 }

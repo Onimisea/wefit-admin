@@ -29,6 +29,7 @@ export function WaitlistEntryPanel({
   close,
   openAdmission,
   openDelete,
+  openCorrection,
 }: {
   entry: WaitlistEntry
   canAdmit: boolean
@@ -37,8 +38,11 @@ export function WaitlistEntryPanel({
   close: () => void
   openAdmission: () => void
   openDelete: () => void
+  /** Given only to someone who may correct what a person wrote. */
+  openCorrection?: () => void
 }) {
-  const canMarkJoined = canAdmit && entry.status === "confirmed"
+  const canMarkJoined =
+    canAdmit && !entry.damaged && entry.status === "confirmed"
   const details = [
     { label: "Email", value: entry.email, icon: Mail },
     {
@@ -49,19 +53,14 @@ export function WaitlistEntryPanel({
     { label: "Wellness goal", value: entry.wellness_goal, icon: Activity },
     {
       label: "Last updated",
-      value:
-        entry.updated_at === undefined
-          ? "Unavailable"
-          : formatWaitlistDate(entry.updated_at, true),
+      value: formatWaitlistDate(entry.updated_at, true),
       icon: Clock3,
     },
     { label: "Entry ID", value: entry.id, icon: Fingerprint },
     { label: "Revision", value: entry.revision, icon: History },
   ]
   const history = [
-    ...(entry.email_verified_at === undefined
-      ? []
-      : [{ label: "Email verified", at: entry.email_verified_at }]),
+    { label: "Email verified", at: entry.email_verified_at },
     { label: "Signed up for the waitlist", at: entry.created_at },
     ...(entry.status === "joined_group"
       ? [{ label: "Joined group", at: entry.group_joined_at }]
@@ -98,6 +97,12 @@ export function WaitlistEntryPanel({
             {entry.full_name}
           </Heading>
           <WaitlistStatusBadge status={entry.status} className="px-6 py-2" />
+          {entry.damaged && (
+            <Text role="alert" className="text-sm text-[#ffb29d]">
+              This record is damaged, so it can’t be changed. Ask engineering to
+              fix it.
+            </Text>
+          )}
         </Group>
 
         <Separator className="bg-[#91b2a580]" />
@@ -120,6 +125,16 @@ export function WaitlistEntryPanel({
             </Group>
           ))}
         </Group>
+        {openCorrection && !entry.damaged && (
+          <Button
+            variant="lime-outline"
+            onPress={openCorrection}
+            isDisabled={busy}
+            className="min-h-11 shrink-0 self-start rounded-full"
+          >
+            Correct name or goal
+          </Button>
+        )}
 
         <Separator className="bg-[#91b2a580]" />
         <Group className="flex flex-col gap-3">
@@ -148,13 +163,9 @@ export function WaitlistEntryPanel({
       </Group>
 
       {(canMarkJoined || canDelete) && (
-        <SheetFooter className="mt-0 flex shrink-0 flex-col border-t border-[#91b2a580] pt-3">
+        <SheetFooter className="mt-0 grid shrink-0 gap-3 border-t border-[#91b2a580] pt-3 min-[568px]:auto-cols-fr min-[568px]:grid-flow-col">
           {canMarkJoined && (
-            <PillPrimaryAction
-              onPress={openAdmission}
-              isDisabled={busy}
-              className="w-full"
-            >
+            <PillPrimaryAction onPress={openAdmission} isDisabled={busy}>
               Mark as joined
             </PillPrimaryAction>
           )}

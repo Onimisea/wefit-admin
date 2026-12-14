@@ -18,7 +18,9 @@ import { AuthenticatorCodeField } from "./authenticator-code-form"
 export function PasswordCodeForm({
   pending,
   onVerify,
+  submitLabel = "Verify",
 }: {
+  submitLabel?: string
   pending: boolean
   onVerify: (proof: { password: string; code: string }) => void
 }) {
@@ -53,7 +55,7 @@ export function PasswordCodeForm({
               autoCapitalize="none"
               spellCheck={false}
               placeholder="Enter password"
-              maxLength={256}
+              maxLength={64}
             />
           </FieldContent>
         </Field>
@@ -63,7 +65,7 @@ export function PasswordCodeForm({
         onChange={setCode}
         disabled={pending}
       />
-      <PillFormSubmit isPending={pending}>Verify</PillFormSubmit>
+      <PillFormSubmit isPending={pending}>{submitLabel}</PillFormSubmit>
     </Form>
   )
 }

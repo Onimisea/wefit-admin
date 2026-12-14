@@ -23,8 +23,8 @@ import {
   panelTitleClassName,
 } from "./overview-classes"
 
-type WaitlistRows = NonNullable<NonNullable<Overview["waitlist"]>["recent"]>
-type MemberRows = NonNullable<NonNullable<Overview["members"]>["recent"]>
+type WaitlistRows = Overview["waitlist"]["recent"]
+type MemberRows = Overview["users"]["recent"]
 type RecentProps =
   | { group: "waitlist"; rows: WaitlistRows | undefined }
   | { group: "members"; rows: MemberRows | undefined }
@@ -62,7 +62,6 @@ export function OverviewRecent(props: RecentProps) {
         {waitlist || props.rows ? (
           <Link
             href={waitlist ? "/waitlists" : "/users"}
-            prefetch={waitlist ? undefined : false}
             className={cn(limeOutlineButtonClassName, actionClassName)}
           >
             {waitlist ? "View waitlist" : "View users"}
@@ -132,7 +131,7 @@ export function OverviewRecent(props: RecentProps) {
                 </TableCell>
                 <TableCell className={cellClassName}>
                   <Text className="whitespace-nowrap">
-                    {row.whatsapp_number ?? "Unavailable"}
+                    {row.whatsapp_number}
                   </Text>
                 </TableCell>
               </TableRow>

@@ -8,6 +8,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Visual design
+
+- Always style new and updated Admin pages and UI components according to the [WeFit style guide](../docs/style-guide.md) and the Admin app’s established visual patterns. Read the relevant sections of the guide and inspect comparable Admin screens and shared components before making UI changes.
+- Apply the guide to every surface and state, including components added from the shadcn/ui registry. Reuse WeFit’s shared tokens, component variants, and layout patterns for the dark palette, typography, spacing, shape, elevation, and interaction feedback. Use the guide to resolve inconsistencies in existing styles.
+- Verify that new and changed UI fits the surrounding Admin screens at supported viewport sizes and follows the guide for keyboard focus and relevant interaction, loading, empty, and error states.
+
 ## UI components
 
 - Never create a custom UI component from scratch. Always search the official shadcn/ui registry and documentation for a suitable component before implementing UI. Reuse shadcn/ui components and compose them for feature-specific needs.

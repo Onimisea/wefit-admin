@@ -39,15 +39,6 @@ export default defineConfig(({ mode }) => {
       env: {
         APP_ENVIRONMENT: bindings.text(environment),
         ASSETS: bindings.assets(),
-        INVITATION_RATE_LIMIT: bindings.rateLimit({
-          namespace: { local: "18040", staging: "18041", production: "18042" }[
-            environment
-          ],
-          simple: { limit: 30, period: 60 },
-        }),
-        ...(environment === "local"
-          ? { WEFIT_DASHBOARD_KEY: bindings.secret() }
-          : {}),
         ...(backend ? { BACKEND_BASE_URL: bindings.text(backend) } : {}),
       },
     }),

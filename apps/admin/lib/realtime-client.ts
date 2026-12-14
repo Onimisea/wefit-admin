@@ -3,12 +3,8 @@ import {
   type RealtimeSubscription,
 } from "./realtime-contract"
 
-const subprotocol = "aws-appsync-event-ws"
 const debounceMs = 250
-// Reconnecting re-checks the staff member's permissions, so lost access ends within this time.
-const renewMs = 10 * 60_000
 const backoffMs = [1_000, 2_000, 5_000, 15_000, 30_000, 60_000]
-const defaultTimeoutMs = 300_000
 
 /** The session ended or the account may watch nothing, so there is nothing to retry. */
 export class RealtimeStopped extends Error {}
@@ -20,7 +16,7 @@ type Socket = Pick<
 
 type Parts = {
   fetchSubscription: () => Promise<RealtimeSubscription>
-  createSocket: (url: string, protocols: string[]) => Socket
+  createSocket: (url: string) => Socket
   random: () => number
 }
 
@@ -41,16 +37,13 @@ function readMessage(data: unknown) {
   if (typeof data !== "string") return undefined
   try {
     const message: unknown = JSON.parse(data)
-    return message && typeof message === "object" && "type" in message
-      ? (message as { type: unknown; connectionTimeoutMs?: unknown })
+    return message && typeof message === "object"
+      ? (message as { type?: unknown; changed?: unknown })
       : undefined
   } catch {
     return undefined
   }
 }
-
-const base64url = (text: string) =>
-  btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
 
 /**
  * Calls `onChange` when the API says something this dashboard shows has changed. The socket only
@@ -58,10 +51,10 @@ const base64url = (text: string) =>
  * listening.
  */
 export function listenForChanges(
-  onChange: () => void,
+  onChange: (names?: string[]) => void,
   {
     fetchSubscription = requestSubscription,
-    createSocket = (url, protocols) => new WebSocket(url, protocols),
+    createSocket = (url) => new WebSocket(url),
     random = Math.random,
   }: Partial<Parts> = {}
 ) {
@@ -80,16 +73,18 @@ export function listenForChanges(
     return timer
   }
 
-  function cancel(timer: ReturnType<typeof setTimeout>) {
-    clearTimeout(timer)
-    timers.delete(timer)
-  }
+  // The names gathered for the next call. None means anything may have changed.
+  let names: Set<string> | undefined = new Set()
 
-  function changed() {
+  function changed(named?: unknown[]) {
+    if (!named) names = undefined
+    else for (const name of named) names?.add(String(name))
     if (pending) return
     pending = later(debounceMs, () => {
       pending = undefined
-      onChange()
+      const heard = names && [...names]
+      names = new Set()
+      onChange(heard)
     })
   }
 
@@ -110,73 +105,28 @@ export function listenForChanges(
     }
     if (stopped) return
 
-    const header = base64url(
-      JSON.stringify({
-        host: current.http_domain,
-        Authorization: current.token,
-      })
-    )
-    const ws = createSocket(`wss://${current.realtime_domain}/event/realtime`, [
-      subprotocol,
-      `header-${header}`,
-    ])
+    const ws = createSocket(current.url)
     socket = ws
-    let watchdog: ReturnType<typeof setTimeout> | undefined
-    let timeoutMs = defaultTimeoutMs
-    let subscribed = false
-    const renewal = later(renewMs, end)
 
     function end() {
-      cancel(renewal)
-      if (watchdog) cancel(watchdog)
       ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null
       ws.close()
       socket = undefined
       retry()
     }
 
-    function watch() {
-      if (watchdog) cancel(watchdog)
-      watchdog = later(timeoutMs, end)
-    }
-
-    ws.onopen = () => ws.send(JSON.stringify({ type: "connection_init" }))
+    // The ticket is the only thing the browser ever sends. The API closes the socket when the
+    // session or the role ends, and asking for a new ticket then says so.
+    ws.onopen = () => ws.send(JSON.stringify({ ticket: current.ticket }))
     ws.onerror = end
     ws.onclose = end
     ws.onmessage = ({ data }) => {
       const message = readMessage(data)
-      switch (message?.type) {
-        case "connection_ack":
-          attempt = 0
-          if (typeof message.connectionTimeoutMs === "number")
-            timeoutMs = message.connectionTimeoutMs
-          watch()
-          current.channels.forEach((channel, index) =>
-            ws.send(
-              JSON.stringify({
-                type: "subscribe",
-                id: `wefit-${index + 1}`,
-                channel,
-                authorization: { Authorization: current.token },
-              })
-            )
-          )
-          break
-        case "ka":
-          watch()
-          break
-        case "subscribe_success":
-          // Anything that changed before the subscription existed is caught up once.
-          if (!subscribed) changed()
-          subscribed = true
-          break
-        case "data":
-          changed()
-          break
-        case "subscribe_error":
-          end()
-          break
-      }
+      if (message?.type === "ready") {
+        attempt = 0
+        // Anything that changed before the socket was open is caught up once.
+        changed()
+      } else if (Array.isArray(message?.changed)) changed(message.changed)
     }
   }
 

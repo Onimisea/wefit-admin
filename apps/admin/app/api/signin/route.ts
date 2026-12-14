@@ -1,6 +1,6 @@
 import { requestBackend } from "@workspace/api/server"
-import { decodeSigninStart, signinRequest } from "@/lib/signin-contract"
-import { dashboardHeaders } from "@/lib/server/admin-session"
+
+import { signinRequest, signinStep } from "@/lib/signin-contract"
 import {
   json,
   readSigninRequest,
@@ -9,7 +9,7 @@ import {
 
 const maxBodyBytes = 8192
 
-/** Starts sign-in with the WeFit API and tells the form which step comes next. */
+/** Checks the email and password with the WeFit API and names the next step. */
 export async function POST(request: Request) {
   const body = await readSigninRequest(request, maxBodyBytes)
   if (body instanceof Response) return body
@@ -17,13 +17,11 @@ export async function POST(request: Request) {
   if (!input.success) return json({ error: "invalid_request" }, 422)
 
   try {
-    const headers = dashboardHeaders()
     const { data } = await requestBackend("/v1/auth/signin", {
       method: "POST",
-      headers,
-      body: headers ? { ...input.data, client: "web" } : input.data,
+      body: input.data,
       signal: request.signal,
-      decode: (value) => decodeSigninStart(value, input.data.method),
+      decode: (value) => signinStep.parse(value),
     })
     return json(data, 200)
   } catch (error) {

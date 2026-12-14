@@ -1,12 +1,12 @@
-import { BackendError, requestBackend } from "@workspace/api/server"
+import { BackendError } from "@workspace/api/server"
 import { NextResponse, type NextRequest } from "next/server"
 
 import {
   adminSessionCookie,
-  dashboardHeaders,
+  endSession,
+  sessionToken,
 } from "@/lib/server/admin-session"
 import { json } from "@/lib/server/signin-http"
-import { flowHandle } from "@/lib/signin-contract"
 
 function clearAdminSession(response: NextResponse) {
   response.cookies.set(adminSessionCookie, "", {
@@ -23,10 +23,10 @@ export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return json({ error: "forbidden" }, 403)
 
-  const handle = flowHandle.safeParse(
+  const token = sessionToken.safeParse(
     request.cookies.get(adminSessionCookie)?.value
   )
-  if (!handle.success)
+  if (!token.success)
     return clearAdminSession(
       NextResponse.json(
         { error: "session_expired" },
@@ -34,20 +34,10 @@ export async function POST(request: NextRequest) {
       )
     )
 
-  const headers = dashboardHeaders()
-  if (!headers) return json({ error: "unavailable" }, 503)
-
-  const revoked = await requestBackend("/v1/auth/web-session/signout", {
-    method: "POST",
-    headers: { ...headers, Authorization: "WebSession " + handle.data },
-    signal: request.signal,
-    decode: () => undefined,
-  }).then(
+  const revoked = await endSession(token.data, request.signal).then(
     ({ status }) => status === 204,
-    (error: unknown) =>
-      error instanceof BackendError &&
-      error.status === 401 &&
-      error.code === "session_expired"
+    // Already over.
+    (error: unknown) => error instanceof BackendError && error.status === 401
   )
   if (!revoked) return json({ error: "unavailable" }, 503)
 
